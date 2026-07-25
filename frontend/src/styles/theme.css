@@ -4,12 +4,14 @@
   --theme-text-secondary: #475569;
 
   /* Core */
-  --theme-body-bg: #f0f4f9;
+  --theme-body-bg: #f4f5f7;
   --theme-sidebar-bg: #ffffff;
+  --theme-header-bg: #ffffff;
   --theme-component-bg: #ffffff;
-  --theme-component-border: #1e3b8a1a;
+  --theme-component-border: #00000014;
 
   /* Theme */
+  --theme-violet-bg: #5b4cf5;
   --theme-green-bg: #10b98126;
   --theme-blue-bg: #0ea5e91f;
   --theme-orange-bg: #f59e0b1f;
@@ -27,12 +29,14 @@
   --theme-text-secondary: #64748b;
 
   /* Core */
-  --theme-body-bg: #0d1117;
-  --theme-sidebar-bg: #0a0f1a;
-  --theme-component-bg: #161c26;
-  --theme-component-border: #94a3b81a;
+  --theme-body-bg: #0a0b0f;
+  --theme-sidebar-bg: #0e1016;
+  --theme-header-bg: #12141a;
+  --theme-component-bg: #12141a;
+  --theme-component-border: #ffffff12;
 
   /* Theme */
+  --theme-violet-bg: #7c6af7;
   --theme-green-bg: #10b98126;
   --theme-blue-bg: #0ea5e91f;
   --theme-orange-bg: #f59e0b1f;
