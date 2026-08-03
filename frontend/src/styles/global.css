@@ -1,3 +1,21 @@
 body {
   background-color: var(--theme-body-bg);
 }
+
+.dark-mode-icon {
+  font-size: 15px;
+  color: var(--theme-purple);
+}
+
+.dark .dark-mode-icon {
+  color: var(--theme-orange);
+}
+
+.recharts-wrapper,
+.recharts-wrapper *,
+.recharts-surface,
+.recharts-surface * {
+  user-select: none;
+  outline: none;
+  -webkit-user-select: none;
+}
