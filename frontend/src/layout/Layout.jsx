@@ -13,7 +13,7 @@ const Layout = () => {
           <Sidebar setToggleSidebar={setToggleSidebar} toggleSidebar={toggleSidebar} />
         </nav>
         <div className="grow relative">
-          <header className="sticky top-0 bg-header-bg">
+          <header className="sticky top-0 bg-header-bg z-999">
             <Header toggleSidebar={toggleSidebar} />
           </header>
           <Outlet />
