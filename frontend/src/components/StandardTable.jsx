@@ -1,33 +1,55 @@
-import { useEffect, useState } from "react";
 import { Button } from "@/components/shadcn/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/shadcn/dropdown-menu";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/shadcn/table";
 import { Link } from "react-router-dom";
 
-import { leadSourceColor } from "@/data/leadSourceColor";
-import { leadStatusColor } from "@/data/leadStatusColor";
+import { badgeColors } from "@/data/badgeColor";
 
-export function StandardTable() {
-  const [leads, setLeads] = useState([]);
+export function StandardTable({ leads, leadSources, leadStatuses }) {
+  function timeAgo(timestamp) {
+    const date = new Date(timestamp);
+    const now = new Date();
 
-  async function fetchLeads() {
-    try {
-      const response = await fetch("http://127.0.0.1:8000/api/leads/");
-      const leadData = await response.json();
-      setLeads(leadData);
-      console.log(leadData);
-      if (!response.ok) {
-        throw new Error(`HTTP error! Status: ${response.status}`);
-      }
-    } catch {
-      console.log("Error occured");
+    const seconds = Math.floor((now - date) / 1000);
+
+    if (seconds < 60) {
+      return `${seconds}s ago`;
     }
+
+    const minutes = Math.floor(seconds / 60);
+
+    if (minutes < 60) {
+      return `${minutes} min${minutes !== 1 ? "s" : ""} ago`;
+    }
+
+    const hours = Math.floor(minutes / 60);
+
+    if (hours < 24) {
+      return `${hours} hour${hours !== 1 ? "s" : ""} ago`;
+    }
+
+    const days = Math.floor(hours / 24);
+
+    if (days < 7) {
+      return `${days} day${days !== 1 ? "s" : ""} ago`;
+    }
+
+    const weeks = Math.floor(days / 7);
+
+    if (weeks < 4) {
+      return `${weeks} week${weeks !== 1 ? "s" : ""} ago`;
+    }
+
+    const months = Math.floor(days / 30);
+
+    if (months < 12) {
+      return `${months} month${months !== 1 ? "s" : ""} ago`;
+    }
+
+    const years = Math.floor(days / 365);
+
+    return `${years} year${years !== 1 ? "s" : ""} ago`;
   }
-
-  useEffect(() => {
-    fetchLeads();
-  }, []);
-
   return (
     <Table>
       <TableHeader>
@@ -60,7 +82,7 @@ export function StandardTable() {
       <TableBody>
         {leads.map(
           (lead, index) =>
-            index < 11 && (
+            index < 10 && (
               <TableRow key={lead.lead_id}>
                 <TableCell className="text-secondary text-[11px] px-5 py-4">L-{lead.lead_id}</TableCell>
                 <TableCell className="px-5 py-4">
@@ -73,16 +95,16 @@ export function StandardTable() {
                 </TableCell>
                 <TableCell className="text-[13px] px-5 py-4 text-secondary">{lead.company_name}</TableCell>
                 <TableCell className="font-medium px-5 py-4">
-                  <div className={`py-1.5 px-2 bg-${leadSourceColor[lead.lead_source_id]}-bg w-fit text-white rounded-md font-medium flex items-center gap-x-1`}>
-                    <span className={`text-[11px] text-theme-${leadSourceColor[lead.lead_source_id]} leading-none`}>{leadSourceColor[lead.lead_source_id]}</span>
+                  <div className={`py-1.5 px-2 ${badgeColors[leadSources.find((source) => source.lead_source_id === lead.lead_source_id)?.source_name].bg} w-fit rounded-md font-medium flex items-center gap-x-1`}>
+                    <span className={`text-[11px] ${badgeColors[leadSources.find((source) => source.lead_source_id === lead.lead_source_id)?.source_name].text} leading-none`}>{leadSources.find((source) => source.lead_source_id === lead.lead_source_id)?.source_name}</span>
                   </div>
                 </TableCell>
                 <TableCell className="font-medium px-5 py-4">
-                  <div className={`py-1.5 px-2 bg-${leadStatusColor[lead.lead_status_id]}-bg w-fit text-white rounded-md font-medium flex items-center gap-x-1`}>
-                    <span className={`text-[11px] text-theme-${leadStatusColor[lead.lead_status_id]} leading-none`}>{leadStatusColor[lead.lead_status_id]}</span>
+                  <div className={`py-1.5 px-2 ${badgeColors[leadStatuses.find((status) => status.lead_status_id === lead.lead_status_id)?.status_type].bg} w-fit rounded-md font-medium flex items-center gap-x-1`}>
+                    <span className={`text-[11px] ${badgeColors[leadStatuses.find((status) => status.lead_status_id === lead.lead_status_id)?.status_type].text} leading-none`}>{leadStatuses.find((status) => status.lead_status_id === lead.lead_status_id)?.status_type}</span>
                   </div>
                 </TableCell>
-                <TableCell className="text-[12px] px-5 text-secondary">{lead.created_at}</TableCell>
+                <TableCell className="text-[12px] px-5 text-secondary">{timeAgo(lead.created_at)}</TableCell>
                 <TableCell className="text-right px-5 py-4">
                   <DropdownMenu>
                     <DropdownMenuTrigger

@@ -16,6 +16,6 @@ def fetchDatabase():
 
 @router.get("/")
 def getLeads(db: Session = Depends(fetchDatabase)):
-    statement = select(Leads)
+    statement = select(Leads).order_by(Leads.lead_id.asc())
     leadData = db.scalars(statement).all()
     return leadData

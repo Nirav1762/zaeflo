@@ -27,3 +27,8 @@ class Countries(Base):
         String(50),
         nullable=False
     )
+    
+    financial_year_start: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False
+    )

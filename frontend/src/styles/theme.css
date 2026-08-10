@@ -16,11 +16,13 @@
   --theme-blue-bg: #0ea5e91f;
   --theme-orange-bg: #f59e0b1f;
   --theme-purple-bg: #8b5cf61f;
+  --theme-red-bg: #ef44441f;
 
   --theme-green: #10b981;
   --theme-blue: #0ea5e9;
   --theme-orange: #f59e0b;
   --theme-purple: #8b5cf6;
+  --theme-red: #ef4444;
 
   /* Hover */
   --theme-hover-bg: #bababa2a;
@@ -48,11 +50,13 @@
   --theme-blue-bg: #0ea5e91f;
   --theme-orange-bg: #f59e0b1f;
   --theme-purple-bg: #8b5cf61f;
+  --theme-red-bg: #ef44441f;
 
   --theme-green: #10b981;
   --theme-blue: #0ea5e9;
   --theme-orange: #f59e0b;
   --theme-purple: #8b5cf6;
+  --theme-red: #ef4444;
 
   /* Button */
   --theme-button-bg: #94a3b814;
@@ -74,11 +78,13 @@
   --color-blue-bg: var(--theme-blue-bg);
   --color-orange-bg: var(--theme-orange-bg);
   --color-purple-bg: var(--theme-purple-bg);
+  --color-red-bg: var(--theme-red-bg);
 
   --color-theme-green: var(--theme-green);
   --color-theme-blue: var(--theme-blue);
   --color-theme-orange: var(--theme-orange);
   --color-theme-purple: var(--theme-purple);
+  --color-theme-red: var(--theme-red);
 
   --color-hover-bg: var(--theme-hover-bg);
 

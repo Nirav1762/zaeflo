@@ -52,7 +52,7 @@ class Leads(Base):
     )
     
     created_at: Mapped[datetime] = mapped_column(
-        TIMESTAMP,
+        TIMESTAMP(timezone=True),
         nullable=False,
         server_default=func.current_timestamp()
     )

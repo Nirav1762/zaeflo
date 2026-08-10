@@ -58,7 +58,7 @@ export function DashboardChart() {
       <Card>
         <CardHeader>
           <div>
-            <CardTitle>Revenue Trend</CardTitle>
+            <CardTitle>Yearly Revenue Trend</CardTitle>
             <CardDescription>Jan – Dec 2026</CardDescription>
           </div>
 
