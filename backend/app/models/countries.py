@@ -18,6 +18,12 @@ class Countries(Base):
         unique=True
     )
     
+    iso_code: Mapped[str] = mapped_column(
+        String(2),
+        nullable=False,
+        unique=True
+    )
+    
     currency_code: Mapped[str] = mapped_column(
         String(10),
         nullable=False

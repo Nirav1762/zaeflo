@@ -10,17 +10,38 @@ const Dashboard = () => {
   const { data: leads = [] } = useQuery({ queryKey: ["leads"], queryFn: fetchLeads });
   const { data: leadSources = [] } = useQuery({ queryKey: ["leadSources"], queryFn: fetchLeadSources });
   const { data: leadStatuses = [] } = useQuery({ queryKey: ["leadStatuses"], queryFn: fetchLeadStatuses });
-  const { data: dashboardData = [] } = useQuery({ queryKey: ["dashboardData"], queryFn: fetchDashboardData });
+  const { data: dashboardData } = useQuery({
+    queryKey: ["dashboardData"],
+    queryFn: fetchDashboardData,
+  });
 
-  console.log(dashboardData);
+  if (!dashboardData) {
+    return <div className="h-108"></div>;
+  }
+
+  const formatYearlyRevenue = (amount, locale, currency) =>
+    new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 0,
+    }).format(amount);
+
+  const formatMonthlyRevenue = (amount, locale, currency) =>
+    new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      notation: "compact",
+      maximumFractionDigits: 2,
+    }).format(amount);
+
   return (
     <div className="py-5 px-6">
-      <p className="text-secondary text-[11px] mb-1 pl-1">* The data depicted below is quarterly</p>
+      <p className="text-secondary text-[11px] mb-1 pl-1">* The data depicted below is monthly</p>
       <div className="grid grid-cols-4 gap-4 mb-5 max-lg:grid-cols-2 max-sm:grid-cols-1">
-        <DataCard cardThemeBg={"bg-green-bg"} cardThemeText={"text-theme-green"} cardIcon={"currency_rupee"} cardArrow={"arrow_outward"} cardTrendData={"+18.4%"} cardTitle={"Total Revenue"} cardMainData={"₹4.21Cr"} cardMonthlyData={"₹42,10,000 this month"} />
-        <DataCard cardThemeBg={"bg-blue-bg"} cardThemeText={"text-theme-blue"} cardIcon={"target"} cardArrow={"arrow_outward"} cardTrendData={"+3.2%"} cardTitle={"Average Conversion Rate"} cardMainData={`${dashboardData.quarterlyConversionRate}%`} cardMonthlyData={`${dashboardData.monthlyConversionRate}% conversion rate this month`} />
-        <DataCard cardThemeBg={"bg-orange-bg"} cardThemeText={"text-theme-orange"} cardIcon={"person_add"} cardArrow={"arrow_outward"} cardTrendData={"+22.1%"} cardTitle={"New Leads"} cardMainData={dashboardData.quarterlyLeads} cardMonthlyData={`${dashboardData.monthlyLeads} new leads this month`} />
-        <DataCard cardThemeBg={"bg-purple-bg"} cardThemeText={"text-theme-purple"} cardIcon={"trip"} cardArrow={"arrow_outward"} cardTrendData={"+4.8%"} cardTitle={"Leads Closed"} cardMainData={dashboardData.quarterlyClosedLeads} cardMonthlyData={`${dashboardData.monthlyClosedLeads} leads closed this month`} />
+        <DataCard badgeVisibility={`${dashboardData.monthlyRevenueGrowth != 0 ? "" : "hidden"} ${dashboardData.monthlyRevenueGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.monthlyRevenueGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.monthlyRevenueGrowth < 0 ? "text-theme-red" : ""}`} cardThemeBg={"bg-green-bg"} cardThemeText={"text-theme-green"} cardIcon={"attach_money"} cardArrow={"arrow_outward"} cardTrendData={`${dashboardData.monthlyRevenueGrowth < 0 ? "-" : "+"}${dashboardData.monthlyRevenueGrowth}%`} cardTitle={"Revenue"} cardMainData={formatMonthlyRevenue(dashboardData.monthlyRevenue, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} cardYearlyData={`${formatYearlyRevenue(dashboardData.yearlyRevenue, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} generated this year`} />
+        <DataCard badgeVisibility={`${dashboardData.monthlyConversionGrowth != 0 ? "" : "hidden"} ${dashboardData.monthlyConversionGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.monthlyConversionGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.monthlyConversionGrowth < 0 ? "text-theme-red" : ""}`} cardThemeBg={"bg-blue-bg"} cardThemeText={"text-theme-blue"} cardIcon={"target"} cardArrow={"arrow_outward"} cardTrendData={`${dashboardData.monthlyConversionGrowth < 0 ? "-" : "+"}${dashboardData.monthlyConversionGrowth}%`} cardTitle={"Conversion Rate"} cardMainData={`${dashboardData.monthlyConversionRate}%`} cardYearlyData={`${dashboardData.yearlyConversionRate}% conversion rate maintained this year`} />
+        <DataCard badgeVisibility={`${dashboardData.monthlyLeadsGrowth != 0 ? "" : "hidden"} ${dashboardData.monthlyLeadsGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.monthlyLeadsGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.monthlyLeadsGrowth < 0 ? "text-theme-red" : ""}`} cardThemeBg={"bg-orange-bg"} cardThemeText={"text-theme-orange"} cardIcon={"person_add"} cardArrow={"arrow_outward"} cardTrendData={`${dashboardData.monthlyLeadsGrowth < 0 ? "-" : "+"}${dashboardData.monthlyLeadsGrowth}%`} cardTitle={"New Leads"} cardMainData={dashboardData.monthlyLeads} cardYearlyData={`${dashboardData.yearlyLeads} leads collected this year`} />
+        <DataCard badgeVisibility={`${dashboardData.monthlyLeadsClosedGrowth != 0 ? "" : "hidden"} ${dashboardData.monthlyLeadsClosedGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "text-theme-red" : ""}`} cardThemeBg={"bg-purple-bg"} cardThemeText={"text-theme-purple"} cardIcon={"trip"} cardArrow={"arrow_outward"} cardTrendData={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "-" : "+"}${dashboardData.monthlyLeadsClosedGrowth}%`} cardTitle={"Leads Closed"} cardMainData={dashboardData.monthlyClosedLeads} cardYearlyData={`${dashboardData.yearlyClosedLeads} leads closed this year`} />
       </div>
       <DashboardChart />
       <StandardTable leads={leads} leadSources={leadSources} leadStatuses={leadStatuses} />

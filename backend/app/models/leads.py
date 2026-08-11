@@ -14,6 +14,12 @@ class Leads(Base):
         nullable=False,
     )
     
+    workspace_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("workspaces.workspace_id"),
+        nullable=False
+    )
+    
     first_name: Mapped[str] = mapped_column(
         String(100),
         nullable=False

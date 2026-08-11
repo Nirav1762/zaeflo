@@ -84,7 +84,7 @@ export function StandardTable({ leads, leadSources, leadStatuses }) {
           (lead, index) =>
             index < 10 && (
               <TableRow key={lead.lead_id}>
-                <TableCell className="text-secondary text-[11px] px-5 py-4">L-{lead.lead_id}</TableCell>
+                <TableCell className="text-secondary text-[11px] px-5 py-4">L-{lead.lead_number}</TableCell>
                 <TableCell className="px-5 py-4">
                   <div>
                     <p className="text-[13px] font-medium text-primary">
