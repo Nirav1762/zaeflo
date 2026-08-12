@@ -1,7 +1,7 @@
 export const badgeColors = {
   New: {
-    bg: "bg-green-bg",
-    text: "text-theme-green",
+    bg: "bg-orange-bg",
+    text: "text-theme-orange",
   },
 
   Contacted: {
@@ -10,8 +10,8 @@ export const badgeColors = {
   },
 
   Closed: {
-    bg: "bg-orange-bg",
-    text: "text-theme-orange",
+    bg: "bg-green-bg",
+    text: "text-theme-green",
   },
 
   Lost: {

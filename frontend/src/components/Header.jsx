@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { useMatches } from "react-router-dom";
 
 import { useQuery } from "@tanstack/react-query";
-import { fetchDashboardData } from "@/api/leadData";
+import { fetchDashboardData } from "@/api/dashboardData";
 
 const Header = ({ toggleSidebar }) => {
   const [toggleDarkMode, setToggleDarkMode] = useState(false);
@@ -31,7 +31,6 @@ const Header = ({ toggleSidebar }) => {
     month: "long",
     year: "numeric",
   });
-  const month = now.getMonth() + 1;
   const year = now.getFullYear();
   const currentQuarter = dashboardData.currentQuarter;
 

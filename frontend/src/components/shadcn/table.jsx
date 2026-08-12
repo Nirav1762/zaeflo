@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 function Table({ className, ...props }) {
   return (
-    <div data-slot="table-container" className="relative w-full bg-component-bg border border-component-border rounded-lg overflow-x-auto">
+    <div data-slot="table-container" className="relative w-full max-w-screen bg-component-bg border border-component-border rounded-lg overflow-x-auto shadow-theme-shadow">
       <table data-slot="table" className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );

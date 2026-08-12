@@ -30,6 +30,9 @@
   /* Button */
   --theme-button-bg: #1e3a8a0f;
   --theme-button-dot-color: #515569;
+
+  /* Shadow */
+  --theme-shadow-type: 0px 1px 6px rgba(30, 58, 138, 0.06);
 }
 
 .dark {
@@ -90,4 +93,6 @@
 
   --color-button-bg: var(--theme-button-bg);
   --color-button-dot-bg: var(--theme-button-dot-bg);
+
+  --shadow-theme-shadow: var(--theme-shadow-type);
 }

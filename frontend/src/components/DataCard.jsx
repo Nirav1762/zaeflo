@@ -2,7 +2,7 @@ import React from "react";
 
 const DataCard = ({ cardThemeBg, cardThemeText, cardIcon, cardArrow, cardTrendData, cardTitle, cardMainData, cardYearlyData, badgeVisibility, arrowType, dataType }) => {
   return (
-    <div className="bg-component-bg border border-component-border p-5 rounded-xl overflow-hidden">
+    <div className="bg-component-bg border border-component-border p-5 rounded-xl overflow-hidden shadow-theme-shadow">
       <div className="flex items-center justify-between gap-x-3 mb-3">
         <div className={`w-9 h-9 rounded-lg ${cardThemeBg} flex items-center justify-center`}>
           <span className={`material-symbols-outlined text-[16px]! ${cardThemeText}`}>{cardIcon}</span>

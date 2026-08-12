@@ -1,4 +1,6 @@
 from fastapi import APIRouter, Depends
+from app.database.connection import sessionLocal
+
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
@@ -8,13 +10,10 @@ from app.models.countries import Countries
 from app.models.deals import Deals
 
 
-
-from app.database.connection import sessionLocal
-
 from datetime import datetime, timezone
 from dateutil.relativedelta import relativedelta
 
-router = APIRouter(prefix="/api/dashboard-data")
+router = APIRouter(prefix="/api/dashboard-data", tags=["Dashboard Data"])
 
 def fetchDatabase():
     try:
@@ -36,8 +35,14 @@ def getDashboardData(db: Session = Depends(fetchDatabase)):
     now = datetime.now(timezone.utc)
     currentQuarter = (now.month - 1) // 3 + 1
     currentMonthDate = datetime(now.year, now.month, 1)
-    currentMonthMinusOneDate = currentMonthDate - relativedelta(months=1)
-    currentMonthMinusTwoDate = currentMonthDate - relativedelta(months=2)
+    previousMonthDate = currentMonthDate - relativedelta(months=1)
+    
+    currentYear = now.year
+    currentYearDate = datetime(currentYear, 1, 1)
+    previousYearDate = currentYearDate - relativedelta(year=1)
+    
+    endOfMonth = currentMonthDate + relativedelta(months=1) - relativedelta(days=1)
+    endOfYear = currentYearDate + relativedelta(years=1) - relativedelta(days=1)
     
     
     yearlyRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= func.date_trunc("year", func.current_timestamp()))
@@ -47,51 +52,83 @@ def getDashboardData(db: Session = Depends(fetchDatabase)):
     yearlyClosedLeadStatement = select(func.count(Leads.lead_id)).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Leads.lead_status_id == 3, Leads.created_at >= func.date_trunc("year", func.current_timestamp()))
     monthlyClosedLeadStatement = select(func.count(Leads.lead_id)).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Leads.lead_status_id == 3, Leads.created_at >= func.date_trunc("month", func.current_timestamp()))
     
-    monthMinusOneRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= currentMonthMinusOneDate, Deals.closed_at < currentMonthDate)
-    monthMinusTwoRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= currentMonthMinusTwoDate, Deals.closed_at < currentMonthMinusOneDate)
-    monthMinusOneLeadsStatement = select(func.count(Leads.lead_id)).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Leads.created_at >= currentMonthMinusOneDate, Leads.created_at < currentMonthDate)
-    monthMinusTwoLeadsStatement = select(func.count(Leads.lead_id)).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Leads.created_at >= currentMonthMinusTwoDate, Leads.created_at < currentMonthMinusOneDate)
-    monthMinusOneLeadsClosedStatement = select(func.count(Leads.lead_id)).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Leads.lead_status_id == 3, Leads.created_at >= currentMonthMinusOneDate, Leads.created_at < currentMonthDate)
-    monthMinusTwoLeadsClosedStatement = select(func.count(Leads.lead_id)).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Leads.lead_status_id == 3, Leads.created_at >= currentMonthMinusTwoDate, Leads.created_at < currentMonthMinusOneDate)
-    
+    previousMonthRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= previousMonthDate, Deals.closed_at < currentMonthDate)
+    previousMonthLeadsStatement = select(func.count(Leads.lead_id)).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Leads.created_at >= previousMonthDate, Leads.created_at < currentMonthDate)
+    previousMonthLeadsClosedStatement = select(func.count(Leads.lead_id)).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Leads.lead_status_id == 3, Leads.created_at >= previousMonthDate, Leads.created_at < currentMonthDate)
+    previousYearRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.deal_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= previousYearDate, Deals.closed_at < currentYearDate)
+        
+    monthlyRevenueChartStatement = (select(func.date_trunc("month", Deals.closed_at).label("month"),func.sum(Deals.amount).label("revenue")).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1,Deals.closed_at >= currentYearDate,Deals.closed_at < currentYearDate + relativedelta(years=1)).group_by(func.date_trunc("month", Deals.closed_at)).order_by(func.date_trunc("month", Deals.closed_at)))   
         
     totalYearlyRevenue = db.scalar(yearlyRevenueStatement)    
     totalMonthlyRevenue = db.scalar(monthlyRevenueStatement)    
-    totalYearlyLeads  = db.scalar(yearlyLeadStatement)
+    totalYearlyLeads = db.scalar(yearlyLeadStatement)
     totalMonthlyLeads = db.scalar(monthlyLeadStatement)
     totalYearlyLeadsClosed = db.scalar(yearlyClosedLeadStatement)    
     totalMonthlyLeadsClosed = db.scalar(monthlyClosedLeadStatement)   
-    totalMonthlyMinusOneRevenue = db.scalar(monthMinusOneRevenueStatement)
-    totalMonthlyMinusTwoRevenue= db.scalar(monthMinusTwoRevenueStatement)
-    totalMonthlyMinusOneLeads = db.scalar(monthMinusOneLeadsStatement)
-    totalMonthlyMinusTwoLeads= db.scalar(monthMinusTwoLeadsStatement)
-    totalMonthlyMinusOneLeadsClosed = db.scalar(monthMinusOneLeadsClosedStatement)
-    totalMonthlyMinusTwoLeadsClosed= db.scalar(monthMinusTwoLeadsClosedStatement)
+    totalPreviousMonthRevenue = db.scalar(previousMonthRevenueStatement)
+    totalPreviousMonthLeads = db.scalar(previousMonthLeadsStatement)
+    totalPreviousMonthLeadsClosed = db.scalar(previousMonthLeadsClosedStatement)
+    totalPreviousYearRevenue = db.scalar(previousYearRevenueStatement)
+    monthlyRevenueResults = db.execute(monthlyRevenueChartStatement).all()
+    
     
     monthlyRevenueGrowth = 0
-    if (totalMonthlyMinusOneRevenue is not None and totalMonthlyMinusTwoRevenue not in (None, 0)):
-        monthlyRevenueGrowth = round(((totalMonthlyMinusOneRevenue / totalMonthlyMinusTwoRevenue) - 1) * 100,2)
+    if (totalPreviousMonthRevenue not in (None,0) and totalMonthlyRevenue not in (None,0)):
+        monthlyRevenueGrowth = round(((totalMonthlyRevenue / totalPreviousMonthRevenue) - 1) * 100,2)
+        if (monthlyRevenueGrowth < 0 and now.day != endOfMonth.day):
+            monthlyRevenueGrowth = 0
+    
+    yearlyConversionRate = 0
+    if(totalYearlyLeadsClosed not in (None,0) and totalYearlyLeads not in (None,0)):   
+        yearlyConversionRate = round((totalYearlyLeadsClosed / totalYearlyLeads) * 100, 2)
+        
+    monthlyConversionRate = 0
+    if(totalMonthlyLeadsClosed not in (None,0) and totalMonthlyLeads not in (None,0)):
+        monthlyConversionRate = round((totalMonthlyLeadsClosed / totalMonthlyLeads) * 100, 2)
         
     monthlyConversionGrowth = 0
-    if (totalMonthlyMinusOneLeadsClosed is not None and totalMonthlyMinusTwoLeadsClosed not in (None, 0)):
-        monthlyMinusOneConversion = round((totalMonthlyMinusOneLeadsClosed/ totalMonthlyMinusOneLeads) * 100, 2)
-        monthlyMinusTwoConversion = round((totalMonthlyMinusTwoLeadsClosed/ totalMonthlyMinusTwoLeads) * 100, 2)
-        
-        monthlyLeadsClosedGrowth = round(((monthlyMinusOneConversion / monthlyMinusTwoConversion) - 1) * 100,2)
+    if (totalPreviousMonthLeadsClosed not in (None,0) and totalPreviousMonthLeads not in (None,0) and monthlyConversionRate not in (None, 0)):
+        previousMonthConversion = round((totalPreviousMonthLeadsClosed/ totalPreviousMonthLeads) * 100, 2)
+        monthlyConversionGrowth = round( monthlyConversionRate - previousMonthConversion, 2)
+        if (monthlyConversionGrowth < 0 and now.day != endOfMonth.day):
+            monthlyConversionGrowth = 0
         
     monthlyLeadsGrowth = 0
-    if (totalMonthlyMinusOneLeads is not None and totalMonthlyMinusTwoLeads not in (None, 0)):
-        monthlyLeadsGrowth = round(((totalMonthlyMinusOneLeads / totalMonthlyMinusTwoLeads) - 1) * 100,2)
+    if (totalPreviousMonthLeads not in (None,0) and totalMonthlyLeads not in (None,0)):
+        monthlyLeadsGrowth = round(((totalMonthlyLeads / totalPreviousMonthLeads) - 1) * 100,2)
+        if (monthlyLeadsGrowth < 0 and now.day != endOfMonth.day):
+            monthlyLeadsGrowth = 0
     
     monthlyLeadsClosedGrowth = 0
-    if (totalMonthlyMinusOneLeadsClosed is not None and totalMonthlyMinusTwoLeadsClosed not in (None, 0)):
-        monthlyLeadsClosedGrowth = round(((totalMonthlyMinusOneLeadsClosed / totalMonthlyMinusTwoLeadsClosed) - 1) * 100,2)
-        
-
-        
-    yearlyConversionRate = round((totalYearlyLeadsClosed/ totalYearlyLeads) * 100, 2)
-    monthlyConversionRate = round((totalMonthlyLeadsClosed/ totalMonthlyLeads) * 100, 2)
+    if (totalPreviousMonthLeadsClosed not in (None,0) and totalMonthlyLeadsClosed not in (None,0)):
+        monthlyLeadsClosedGrowth = round(((totalMonthlyLeadsClosed / totalPreviousMonthLeadsClosed) - 1) * 100,2)
+        if (monthlyLeadsClosedGrowth < 0 and now.day != endOfMonth.day):
+            monthlyLeadsClosedGrowth = 0
     
+    yearlyRevenueGrowth = 0
+    if(totalPreviousYearRevenue not in (None,0) and totalYearlyRevenue not in (None,0)):
+        yearlyRevenueGrowth = round(((totalYearlyRevenue / totalPreviousYearRevenue) - 1) * 100,2)
+        if (yearlyRevenueGrowth < 0 and now.day != endOfYear.day):
+            yearlyRevenueGrowth = 0
+        
+    revenueByMonth = {
+    row.month.month: row.revenue
+    for row in monthlyRevenueResults
+}
+
+    chartData = []
+
+    for month in range(1, 13):
+        if month > now.month:
+            revenue = None
+        else:
+            revenue = revenueByMonth.get(month, 0)
+
+        chartData.append({
+            "month": datetime(currentYear, month, 1).strftime("%B"),
+            "revenue": revenue
+        })
+        
     
     return {
         "currentQuarter" : currentQuarter,
@@ -100,13 +137,15 @@ def getDashboardData(db: Session = Depends(fetchDatabase)):
         "yearlyRevenue" : totalYearlyRevenue,
         "monthlyRevenue" : totalMonthlyRevenue,
         "monthlyRevenueGrowth" : monthlyRevenueGrowth,
+        "yearlyConversionRate" : yearlyConversionRate,
+        "monthlyConversionRate" : monthlyConversionRate,
         "monthlyConversionGrowth" : monthlyConversionGrowth,
-        "monthlyLeadsGrowth" : monthlyLeadsGrowth,
-        "monthlyLeadsClosedGrowth" : monthlyLeadsClosedGrowth,
         "yearlyLeads" : totalYearlyLeads,
         "monthlyLeads" : totalMonthlyLeads,
+        "monthlyLeadsGrowth" : monthlyLeadsGrowth,
         "yearlyClosedLeads" : totalYearlyLeadsClosed,
         "monthlyClosedLeads" : totalMonthlyLeadsClosed,
-        "yearlyConversionRate" : yearlyConversionRate,
-        "monthlyConversionRate" : monthlyConversionRate
+        "monthlyLeadsClosedGrowth" : monthlyLeadsClosedGrowth,
+        "yearlyRevenueGrowth" : yearlyRevenueGrowth,
+        "chartData" : chartData
     }

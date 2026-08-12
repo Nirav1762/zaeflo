@@ -71,7 +71,14 @@ ${colorConfig
 
 const ChartTooltip = RechartsPrimitive.Tooltip;
 
-function ChartTooltipContent({ active, payload, className, indicator = "dot", hideLabel = false, hideIndicator = false, label, labelFormatter, labelClassName, formatter, color, nameKey, labelKey }) {
+const formatRevenue = (amount, locale, currency) =>
+  new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(amount);
+
+function ChartTooltipContent({ active, payload, className, indicator = "dot", hideLabel = false, hideIndicator = false, label, labelFormatter, labelClassName, formatter, color, nameKey, labelKey, isoCode, currencyCode }) {
   const { config } = useChart();
 
   const tooltipLabel = React.useMemo(() => {
@@ -141,7 +148,20 @@ function ChartTooltipContent({ active, payload, className, indicator = "dot", hi
                         {nestLabel ? tooltipLabel : null}
                         <span className="text-secondary">{itemConfig?.label ?? item.name}</span>
                       </div>
-                      {item.value != null && <span className="ml-auto font-medium text-foreground">{typeof item.value === "number" ? `₹${(item.value / 100000).toFixed(1)}L` : String(item.value)}</span>}
+                      {item.value != null && (
+                        <span className="ml-auto font-medium text-foreground">
+                          {typeof item.value === "number"
+                            ? item.value === 0
+                              ? formatRevenue(0, `en-${isoCode}`, currencyCode)
+                              : new Intl.NumberFormat(`en-${isoCode}`, {
+                                  style: "currency",
+                                  currency: currencyCode,
+                                  notation: "compact",
+                                  maximumFractionDigits: 2,
+                                }).format(item.value)
+                            : String(item.value)}
+                        </span>
+                      )}
                     </div>
                   </>
                 )}
