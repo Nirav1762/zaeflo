@@ -22,12 +22,12 @@ class Leads(Base):
     
     first_name: Mapped[str] = mapped_column(
         String(100),
-        nullable=False
+        nullable=True
     )
     
     last_name: Mapped[str] = mapped_column(
         String(100),
-        nullable=False
+        nullable=True
     )
     
     email: Mapped[str] = mapped_column(
