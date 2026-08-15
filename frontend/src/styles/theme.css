@@ -17,12 +17,16 @@
   --theme-orange-bg: #f59e0b1f;
   --theme-purple-bg: #8b5cf61f;
   --theme-red-bg: #ef44441f;
+  --theme-cyan-bg: #06b6d41f;
+  --theme-teal-bg: #14b8a61f;
 
   --theme-green: #10b981;
   --theme-blue: #0ea5e9;
   --theme-orange: #f59e0b;
   --theme-purple: #8b5cf6;
   --theme-red: #ef4444;
+  --theme-cyan: #06b6d4;
+  --theme-teal: #14b8a6;
 
   /* Hover */
   --theme-hover-bg: #bababa2a;
@@ -57,12 +61,16 @@
   --theme-orange-bg: #f59e0b1f;
   --theme-purple-bg: #8b5cf61f;
   --theme-red-bg: #ef44441f;
+  --theme-cyan-bg: #06b6d41f;
+  --theme-teal-bg: #14b8a61f;
 
   --theme-green: #10b981;
   --theme-blue: #0ea5e9;
   --theme-orange: #f59e0b;
   --theme-purple: #8b5cf6;
   --theme-red: #ef4444;
+  --theme-cyan: #06b6d4;
+  --theme-teal: #14b8a6;
 
   /* Button */
   --theme-button-bg: #94a3b814;

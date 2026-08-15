@@ -1,7 +1,7 @@
 export const badgeColors = {
   New: {
-    bg: "bg-orange-bg",
-    text: "text-theme-orange",
+    bg: "bg-green-bg",
+    text: "text-theme-green",
   },
 
   Contacted: {
@@ -10,8 +10,8 @@ export const badgeColors = {
   },
 
   Closed: {
-    bg: "bg-green-bg",
-    text: "text-theme-green",
+    bg: "bg-orange-bg",
+    text: "text-theme-orange",
   },
 
   Lost: {
@@ -22,6 +22,16 @@ export const badgeColors = {
   "Follow Up": {
     bg: "bg-purple-bg",
     text: "text-theme-purple",
+  },
+
+  Retry: {
+    bg: "bg-red-bg",
+    text: "text-theme-red",
+  },
+
+  Returning: {
+    bg: "bg-green-bg",
+    text: "text-theme-green",
   },
 
   Organic: {

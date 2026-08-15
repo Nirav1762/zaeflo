@@ -9,7 +9,8 @@ class Countries(Base):
     
     country_id: Mapped[int] = mapped_column(
         Integer,
-        primary_key=True
+        primary_key=True,
+        autoincrement=True,
     )
     
     country_name: Mapped[str] = mapped_column(

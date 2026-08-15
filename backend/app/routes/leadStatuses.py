@@ -6,7 +6,7 @@ from app.database.connection import sessionLocal
 from app.models.leadStatuses import LeadStatus
 
 
-router = APIRouter(prefix="/api/lead-statuses")
+router = APIRouter(prefix="/api/leads")
 
 def fetchDatabase():
     try:
@@ -15,7 +15,7 @@ def fetchDatabase():
     finally:
         db.close()
 
-@router.get("/")
+@router.get("/status")
 def getLeadStatus(db: Session = Depends(fetchDatabase)):
     statement = select(LeadStatus)
     leadStatuses = db.scalars(statement).all()

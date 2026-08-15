@@ -10,7 +10,8 @@ class Deals(Base):
     
     deal_id: Mapped[int] = mapped_column(
         BigInteger,
-        primary_key=True
+        primary_key=True,
+        autoincrement=True,
     )
     
     lead_id: Mapped[int] = mapped_column(

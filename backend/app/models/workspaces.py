@@ -9,7 +9,8 @@ class Workspaces(Base):
     
     workspace_id: Mapped[int] = mapped_column(
         BigInteger,
-        primary_key=True
+        primary_key=True,
+        autoincrement=True,
     )
     
     country_id: Mapped[int] = mapped_column(

@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routes import leads, leadSources, leadStatuses, dashboardData
+from app.routes import leadData, leadSources, leadStatuses, dashboardData
 
 app = FastAPI(title="Zaeflo API")
 
@@ -12,7 +12,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(leads.router)
+app.include_router(leadData.router)
 app.include_router(leadSources.router)
 app.include_router(leadStatuses.router)
 app.include_router(dashboardData.router)

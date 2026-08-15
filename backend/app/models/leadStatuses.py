@@ -9,7 +9,8 @@ class LeadStatus(Base):
     
     lead_status_id: Mapped[int] = mapped_column(
         Integer,
-        primary_key=True
+        primary_key=True,
+        autoincrement=True,
     )
     
     status_type: Mapped[str] = mapped_column(

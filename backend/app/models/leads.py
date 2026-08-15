@@ -1,6 +1,8 @@
 from datetime import datetime
-from sqlalchemy import BigInteger, Integer, ForeignKey, String, TIMESTAMP, func
+from sqlalchemy import BigInteger, Integer, ForeignKey, String, TIMESTAMP, func, CheckConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from pydantic import BaseModel, EmailStr
 
 class Base(DeclarativeBase):
     pass
@@ -8,10 +10,19 @@ class Base(DeclarativeBase):
 class Leads(Base):
     __tablename__ = "leads"
     
+    __table_args__ = (
+        CheckConstraint(
+            "nullif(trim(email), '') IS NOT NULL "
+            "OR nullif(trim(phone), '') IS NOT NULL",
+            name="leads_email_or_phone_check",
+        ),
+    )
+    
     lead_id: Mapped[int] = mapped_column(
         BigInteger,
         primary_key=True,
         nullable=False,
+        autoincrement=True
     )
     
     workspace_id: Mapped[int] = mapped_column(
@@ -22,17 +33,17 @@ class Leads(Base):
     
     first_name: Mapped[str] = mapped_column(
         String(100),
-        nullable=True
+        nullable=False
     )
     
-    last_name: Mapped[str] = mapped_column(
+    last_name: Mapped[str | None] = mapped_column(
         String(100),
         nullable=True
     )
     
-    email: Mapped[str] = mapped_column(
+    email: Mapped[str | None] = mapped_column(
         String(255),
-        nullable=False
+        nullable=True
     )
     
     company_name: Mapped[str | None] = mapped_column(
@@ -40,9 +51,9 @@ class Leads(Base):
         nullable=True
     )
     
-    phone: Mapped[str] = mapped_column(
+    phone: Mapped[str | None] = mapped_column(
         String(30),
-        nullable=False
+        nullable=True
     )
     
     lead_source_id: Mapped[int] = mapped_column(
@@ -63,4 +74,18 @@ class Leads(Base):
         server_default=func.current_timestamp()
     )
     
+    repeated_on: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True),
+        nullable=True
+    )
+    
+class UpdateLead(BaseModel):
+    lead_id : int
+    first_name : str
+    last_name : str | None = None
+    email : EmailStr | None = None
+    phone : str | None = None
+    company_name : str | None = None
+    lead_source_id : int
+    lead_status_id : int
     
