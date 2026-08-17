@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func, update, delete, or_, and_
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.models.leads import Leads, UpdateLead
 from app.models.deals import Deals
@@ -31,10 +32,30 @@ def getLeads(db: Session = Depends(fetchDatabase)):
 
 @router.patch("/update/{lead_id}")
 def updateLead(lead: UpdateLead, db: Session = Depends(fetchDatabase)):
-    db.execute(update(Leads).where(Leads.lead_id == lead.lead_id).values(**lead.model_dump(exclude={"lead_id"},exclude_unset=True)))
-    db.commit()
+    try:
+        db.execute(update(Leads).where(Leads.lead_id == lead.lead_id).values(**lead.model_dump(exclude={"lead_id"},exclude_unset=True)))
+        db.commit()
 
-    return {"message": "Lead updated successfully"}
+        return {"message": "Lead updated successfully"}
+    except IntegrityError as error:
+        db.rollback()
+        constraint = getattr(error.orig.diag, "constraint_name", None)
+        if constraint == "unique_name_and_email":
+            raise HTTPException(
+                status_code=409,
+                detail="duplicate_email"
+            )
+
+        if constraint == "unique_name_and_phone":
+            raise HTTPException(
+                status_code=409,
+                detail="duplicate_phone"
+            )
+
+        raise HTTPException(
+            status_code=409,
+            detail="duplicate_lead"
+        )
 
 @router.delete("/delete/{lead_id}")
 def deleteLead(lead_id: int, db: Session = Depends(fetchDatabase)):
@@ -42,44 +63,6 @@ def deleteLead(lead_id: int, db: Session = Depends(fetchDatabase)):
     db.execute(delete(Leads).where(Leads.lead_id == lead_id))
     db.commit()
     
-    
-@router.get("/find")
-def findLead(
-    firstName: str,
-    email: str | None = None,
-    phone: str | None = None,
-    db: Session = Depends(fetchDatabase)
-):
-    if email and phone:
-        condition = and_(
-            Leads.first_name == firstName,
-            Leads.email == email,
-            Leads.phone == phone,
-        )
 
-    elif email:
-        condition = and_(
-            Leads.first_name == firstName,
-            Leads.email == email,
-        )
-
-    elif phone:
-        condition = and_(
-            Leads.first_name == firstName,
-            Leads.phone == phone,
-        )
-
-    else:
-        return None
-
-    leadId = db.scalar(
-        select(Leads.lead_id).where(condition)
-    )
-
-    return leadId
-    
-    
-    
-    
     
     

@@ -45,7 +45,7 @@ const Dashboard = () => {
         <DataCard badgeVisibility={`${dashboardData.monthlyLeadsClosedGrowth != 0 ? "" : "hidden"} ${dashboardData.monthlyLeadsClosedGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "text-theme-red" : ""}`} cardThemeBg={"bg-purple-bg"} cardThemeText={"text-theme-purple"} cardIcon={"trip"} cardArrow={"arrow_outward"} cardTrendData={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "-" : "+"}${dashboardData.monthlyLeadsClosedGrowth}%`} cardTitle={"New Leads Closed"} cardMainData={dashboardData.monthlyClosedLeads} cardYearlyData={`${dashboardData.yearlyClosedLeads} unique lead${dashboardData.yearlyClosedLeads > 1 || dashboardData.yearlyClosedLeads == 0 ? "s" : ""} closed this year`} />
       </div>
       <DashboardChart badgeVisibility={`${dashboardData.yearlyRevenueGrowth != 0 ? "" : "hidden"} ${dashboardData.yearlyRevenueGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.yearlyRevenueGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.yearlyRevenueGrowth < 0 ? "text-theme-red" : ""}`} chartData={dashboardData.chartData} isoCode={dashboardData.isoCode} currencyCode={dashboardData.currencyCode} yearlyRevenueGrowth={dashboardData.yearlyRevenueGrowth} />
-      <DashboardTable leads={recentLeads} leadSources={leadSources} leadStatuses={leadStatuses} totalLeads={dashboardData.yearlyLeads} />
+      <DashboardTable leads={recentLeads} leadSources={leadSources} leadStatuses={leadStatuses} totalLeads={dashboardData.totalLeads} />
     </div>
   );
 };

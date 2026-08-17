@@ -30,31 +30,21 @@ export async function fetchLeadSources() {
 
 export async function updateLead(leadId, payload) {
   const response = await fetch(`http://127.0.0.1:8000/api/leads/update/${leadId}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+  const data = await response.json();
   if (!response.ok) {
-    throw new Error("Failed to update lead");
+    throw {
+      status: response.status,
+      detail: data.detail,
+    };
   }
 
-  return response.json();
+  return data;
 }
 
 export async function deleteLead(leadId) {
   const response = await fetch(`http://127.0.0.1:8000/api/leads/delete/${leadId}`, { method: "DELETE" });
   if (!response.ok) {
     throw new Error("Failed to delete lead");
-  }
-
-  return response.json();
-}
-
-export async function findLead(firstName, email, phone) {
-  const params = new URLSearchParams({
-    firstName,
-    ...(email && { email }),
-    ...(phone && { phone }),
-  });
-  const response = await fetch(`http://127.0.0.1:8000/api/leads/find?${params}`);
-  if (!response.ok) {
-    return null;
   }
 
   return response.json();

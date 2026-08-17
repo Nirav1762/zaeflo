@@ -44,6 +44,7 @@ def getDashboardData(db: Session = Depends(fetchDatabase)):
     endOfMonth = currentMonthDate + relativedelta(months=1) - relativedelta(days=1)
     endOfYear = currentYearDate + relativedelta(years=1) - relativedelta(days=1)
     
+    totalLeadsStatement = select(func.count(Leads.lead_id)).where(Leads.workspace_id == 1)
     
     yearlyRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= func.date_trunc("year", func.current_timestamp()))
     monthlyRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= func.date_trunc("month", func.current_timestamp()))
@@ -75,6 +76,7 @@ def getDashboardData(db: Session = Depends(fetchDatabase)):
     totalPreviousMonthLeadsClosed = db.scalar(previousMonthLeadsClosedStatement)
     totalPreviousYearRevenue = db.scalar(previousYearRevenueStatement)
     monthlyRevenueResults = db.execute(monthlyRevenueChartStatement).all()
+    totalLeads = db.scalar(totalLeadsStatement)
     
     totalMonthlyRepeatedLeadsClosed = db.scalar(monthlyRepeatedLeadsClosedStatement)
     totalYearlyRepeatedLeadsClosed = db.scalar(yearlyRepeatedLeadsClosedStatement)
@@ -121,13 +123,9 @@ def getDashboardData(db: Session = Depends(fetchDatabase)):
         if (yearlyRevenueGrowth < 0 and now.day != endOfYear.day):
             yearlyRevenueGrowth = 0
         
-    revenueByMonth = {
-    row.month.month: row.revenue
-    for row in monthlyRevenueResults
-}
-
+    revenueByMonth = { row.month.month: row.revenue for row in monthlyRevenueResults }
     chartData = []
-
+    
     for month in range(1, 13):
         if month > now.month:
             revenue = None
@@ -161,5 +159,6 @@ def getDashboardData(db: Session = Depends(fetchDatabase)):
         "yearlyRepeatedRevenue" : totalYearlyRepeatedRevenue,
         "monthlyRepeatedLeadsClosed" : totalMonthlyRepeatedLeadsClosed,
         "yearlyRepeatedLeadsClosed" : totalYearlyRepeatedLeadsClosed,
-        "chartData" : chartData
+        "chartData" : chartData,
+        "totalLeads" : totalLeads
     }
