@@ -49,3 +49,26 @@ export async function deleteLead(leadId) {
 
   return response.json();
 }
+
+export async function fetchLead(params) {
+  const searchParams = new URLSearchParams();
+  if (params.lead_id != null) {
+    searchParams.set("lead_id", params.lead_id);
+  }
+  searchParams.set("first_name", params.first_name);
+
+  if (params.email) {
+    searchParams.set("email", params.email);
+  }
+  if (params.phone) {
+    searchParams.set("phone", params.phone);
+  }
+  const response = await fetch(`http://127.0.0.1:8000/api/leads/find?${searchParams.toString()}`);
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error("Something went wrong on the server");
+  }
+
+  return data;
+}

@@ -20,27 +20,23 @@ const Header = ({ toggleSidebar }) => {
     document.documentElement.classList.toggle("dark", toggleDarkMode);
   }, [toggleDarkMode]);
 
-  if (!dashboardData) {
-    return <div className="h-108">Loading</div>;
-  }
-
   const now = new Date();
-  const date = now.toLocaleDateString(`en-${dashboardData.isoCode}`, {
+  const date = now.toLocaleDateString(`en-${dashboardData ? dashboardData.isoCode : "US"}`, {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
   });
   const year = now.getFullYear();
-  const currentQuarter = dashboardData.currentQuarter;
+  const currentQuarter = dashboardData?.currentQuarter;
 
-  const currentDate = `${date} — FY ${year}-${String(year + 1).slice(-2)} Q${currentQuarter}`;
+  const currentDate = `${date} — FY ${year}-${String(year + 1).slice(-2)} Q${dashboardData ? currentQuarter : ""}`;
 
   return (
     <div className={`flex items-center justify-between w-full transition-all duration-350 ease-in-out ${toggleSidebar ? "py-4" : "py-2.25"} px-5 relative`}>
       <div>
         <h2 className="text-[18px] font-bold text-primary leading-none mb-1.5">{title}</h2>
-        <p className={`text-secondary text-[12px] leading-none mb-0.75 ${toggleSidebar ? "mb-1" : "mb-0.75"}`}>{dashboardData ? currentDate : ""}</p>
+        {dashboardData && <p className={`text-secondary text-[12px] leading-none mb-0.75 ${toggleSidebar ? "mb-1" : "mb-0.75"}`}>{currentDate}</p>}
       </div>
       <div className="flex items-center gap-x-2">
         <button className="p-2.5 rounded-lg border border-component-border bg-component-bg flex items-center">

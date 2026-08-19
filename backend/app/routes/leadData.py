@@ -51,6 +51,12 @@ def updateLead(lead: UpdateLead, db: Session = Depends(fetchDatabase)):
                 status_code=409,
                 detail="duplicate_phone"
             )
+        
+        if constraint == "unique_name_and_email_and_phone":
+            raise HTTPException(
+                status_code=409,
+                detail="duplicate_email_and_phone"
+            )
 
         raise HTTPException(
             status_code=409,
@@ -65,4 +71,16 @@ def deleteLead(lead_id: int, db: Session = Depends(fetchDatabase)):
     
 
     
-    
+@router.get("/find")
+def findLead(first_name: str, lead_id: int | None = None, email: str | None = None, phone: str | None = None, db: Session = Depends(fetchDatabase)):
+    if(lead_id is not None):
+        lead = db.scalar(select(Leads).where(Leads.lead_id == lead_id))
+    else:
+        if(email and phone):
+            lead = db.scalar(select(Leads).where(func.lower(Leads.first_name) == func.lower(first_name), func.lower(Leads.email) == func.lower(email), Leads.phone == phone))
+        elif(not email and phone):
+            lead = db.scalar(select(Leads).where(func.lower(Leads.first_name) == func.lower(first_name), Leads.phone == phone))
+        elif(email and not phone):
+            lead = db.scalar(select(Leads).where(func.lower(Leads.first_name) == func.lower(first_name), func.lower(Leads.email) == func.lower(email)))
+            
+    return lead
