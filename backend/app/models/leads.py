@@ -80,7 +80,19 @@ class Leads(Base):
     )
     
 class UpdateLead(BaseModel):
-    lead_id : int
+    first_name : str
+    last_name : str | None = None
+    email : EmailStr | None = None
+    phone : str | None = None
+    company_name : str | None = None
+    lead_source_id : int
+    lead_status_id : int
+    created_at: datetime | None = None
+    repeated_on: datetime | None = None
+    
+    
+class AddLead(BaseModel):
+    workspace_id : int
     first_name : str
     last_name : str | None = None
     email : EmailStr | None = None
