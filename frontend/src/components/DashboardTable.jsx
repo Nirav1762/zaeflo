@@ -7,11 +7,11 @@ import { Combobox, ComboboxChips, ComboboxChipsInput, ComboboxContent, ComboboxI
 import { Link } from "react-router-dom";
 
 import { badgeColors } from "@/data/badgeColor";
-import { addLead, deleteLead, fetchLead, updateLead } from "@/api/leadData";
+import { addLead, addRevenue, deleteLead, fetchLead, updateLead } from "@/api/leadData";
 
 import { useQueryClient } from "@tanstack/react-query";
 
-export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads }) {
+export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, dashboardData }) {
   const [editableRow, setEditableRow] = useState();
   const [editedLead, setEditedLead] = useState(null);
   const [deleteSelectedLead, setdeleteSelectedLead] = useState([null, false]);
@@ -19,6 +19,8 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads })
   const [foundLead, setFoundLead] = useState(null);
   const [toggleAddLead, setToggleAddLead] = useState(false);
   const [newLead, setNewLead] = useState(null);
+  const [showRevenueModal, setShowRevenueModal] = useState(false);
+  const [leadRevenue, setLeadRevenue] = useState("");
 
   const [isDuplicatePhone, setIsDuplicatePhone] = useState(false);
   const [isDuplicateEmail, setIsDuplicateEmail] = useState(false);
@@ -113,15 +115,26 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads })
       };
       const originalLead = await fetchLead(params);
       let payload = { ...editedLead, email, phone };
-
       const now = new Date();
+
+      // If original lead is not new and lead is edited to new, overwrite creation date
       if (originalLead.lead_status_id != 1 && editedLead.lead_status_id == 1) {
         payload = { ...payload, created_at: now.toISOString() };
       }
+      // If original lead is not returning or retry and lead edited to returning or retry, add repeating date
       if ((editedLead.lead_status_id == 6 || editedLead.lead_status_id == 7) && originalLead.lead_status_id != 6 && originalLead.lead_status_id != 7) {
         payload = { ...payload, repeated_on: now.toISOString() };
       }
       await updateLead(editedLead.lead_id, payload);
+
+      // If original lead is not closed and lead edited to closed, show revenue modal
+      if (originalLead.lead_status_id != 3 && editedLead.lead_status_id == 3) {
+        if (viewLead) {
+          setViewLead(false);
+        }
+        setFoundLead(editedLead.lead_id);
+        setShowRevenueModal(true);
+      }
       await queryClient.invalidateQueries({
         queryKey: ["recentLeads"],
       });
@@ -130,7 +143,6 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads })
       });
       setEditableRow();
       setEditedLead(null);
-      setFoundLead(null);
       setIsDuplicatePhone(false);
       setIsDuplicateEmail(false);
     } catch (error) {
@@ -161,8 +173,6 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads })
 
         return;
       }
-
-      console.error(error);
     }
   }
 
@@ -180,17 +190,23 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads })
     };
     const now = new Date();
     try {
+      // If lead added as returning or retry, add repeat date as well
       if (payload.lead_status_id == 6 || payload.lead_status_id == 7) {
         payload = { ...payload, repeated_on: now.toISOString() };
       }
-      await addLead(payload);
+      const leadId = await addLead(payload);
       setNewLead(null);
       setToggleAddLead(false);
+
+      // If lead added as closed, show revenue modal
+      if (payload.lead_status_id == 3) {
+        setFoundLead(leadId);
+        setShowRevenueModal(true);
+      }
       await queryClient.invalidateQueries({ queryKey: ["recentLeads"] });
       await queryClient.invalidateQueries({ queryKey: ["dashboardData"] });
     } catch (error) {
       if (error.status !== 409 || !["duplicate_email", "duplicate_phone", "duplicate_email_and_phone"].includes(error.detail)) {
-        console.error("ADD LEAD ERROR:", error);
         return;
       } else {
         let params = {
@@ -215,6 +231,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads })
         const now = new Date();
         let updatePayload = { ...payload, last_name: payload.last_name ?? lead?.last_name, email: payload.email ?? lead?.email, phone: payload.phone ?? lead?.phone, company_name: payload.company_name ?? lead?.company_name };
 
+        // Changing lead creation or repetition date based on previous status and current status
         if (lead.lead_status_id == 3 || lead.lead_status_id == 4) {
           if (payload.lead_status_id == 1) {
             updatePayload.lead_status_id = lead.lead_status_id == 3 ? 7 : 6;
@@ -230,13 +247,32 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads })
           updatePayload.created_at = now.toISOString();
         }
         await updateLead(lead.lead_id, updatePayload);
+        setNewLead(null);
+        setToggleAddLead(false);
         await queryClient.invalidateQueries({ queryKey: ["recentLeads"] });
         await queryClient.invalidateQueries({ queryKey: ["dashboardData"] });
 
-        setNewLead(null);
-        setToggleAddLead(false);
+        // If lead set to closed, show revenue adding modal
+        if (lead.lead_status_id != 3 && payload.lead_status_id == 3) {
+          setFoundLead(lead.lead_id);
+          setShowRevenueModal(true);
+        }
       }
     }
+  }
+
+  async function handleAddRevenue() {
+    const payload = {
+      lead_id: foundLead,
+      amount: leadRevenue.trim() == "" ? null : leadRevenue.trim(),
+    };
+    try {
+      await addRevenue(payload);
+    } catch (error) {
+      return;
+    }
+    await queryClient.invalidateQueries({ queryKey: ["recentLeads"] });
+    await queryClient.invalidateQueries({ queryKey: ["dashboardData"] });
   }
 
   async function handledeleteSelectedLead(leadId) {
@@ -249,7 +285,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads })
         queryKey: ["dashboardData"],
       });
     } catch (error) {
-      console.error(error);
+      return;
     }
   }
 
@@ -267,7 +303,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads })
       setFoundLead(lead);
       setViewLead(true);
     } catch (error) {
-      console.log(error);
+      return;
     }
   }
 
@@ -282,6 +318,13 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads })
     })}, ${date.getFullYear()}`;
   }
 
+  const formatRevenue = (amount, locale, currency) =>
+    new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 0,
+    }).format(amount);
+
   useEffect(() => {
     if (deleteSelectedLead[0] != null && deleteSelectedLead[1] == false) {
       handledeleteSelectedLead(deleteSelectedLead[0]);
@@ -293,12 +336,12 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads })
   }, [toggleAddLead]);
 
   useEffect(() => {
-    if (isDuplicateEmail || isDuplicatePhone || deleteSelectedLead[1] || viewLead || toggleAddLead) {
+    if (isDuplicateEmail || isDuplicatePhone || deleteSelectedLead[1] || viewLead || toggleAddLead || showRevenueModal) {
       document.body.style.overflow = "hidden";
     } else {
       document.body.style.overflow = "";
     }
-  }, [isDuplicateEmail, isDuplicatePhone, deleteSelectedLead, viewLead, toggleAddLead]);
+  }, [isDuplicateEmail, isDuplicatePhone, deleteSelectedLead, viewLead, toggleAddLead, showRevenueModal]);
 
   return (
     <div>
@@ -371,7 +414,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads })
           <div className="w-full h-full flex justify-center items-center">
             <div className="bg-component-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden">
               <div className="p-4 border-b border-component-border">
-                {foundLead.repeated_on && foundLead.lead_status_id != 6 && (
+                {foundLead.isRepeatBuyer && (
                   <div className="relative pl-6 mb-5 flex items-center">
                     <p className="text-[#DA954B] text-[15px] leading-none mt-px font-bold">Repeat Buyer</p>
                     <span className="material-symbols-outlined text-[17px]! text-[#DA954B] absolute top-1/2 -translate-y-1/2 font-bold! left-0">crown</span>
@@ -738,6 +781,43 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads })
           </div>
         </div>
       )}
+      {showRevenueModal && (
+        <div className="fixed h-screen w-screen top-0 left-0 bg-primary/20 dark:bg-primary/5 backdrop-blur-xs z-999 px-5">
+          <div className="w-full h-full flex justify-center items-center">
+            <div className="bg-component-bg w-full max-w-130 border border-component-border rounded-xl overflow-hidden">
+              <div className="py-4 px-3 border-b border-component-border">
+                <h3 className="font-bold text-primary text-[16px] mb-1">Add Revenue</h3>
+                <div className="relative">
+                  <label htmlFor="revenue" className="block text-primary font-bold mb-1 text-[14px]">
+                    Deal Size
+                  </label>
+                  <input type="number" id="revenue" className="bg-input-bg w-full border border-component-border p-2 focus:border-violet-bg outline-none text-primary rounded-md pr-8 " value={leadRevenue} placeholder={formatRevenue(10000, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} onChange={(e) => setLeadRevenue(e.target.value)} />
+                  <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary!">edit</span>
+                </div>
+              </div>
+              <div className="py-4 px-3 flex gap-x-2 justify-end">
+                <button
+                  onClick={() => {
+                    setShowRevenueModal(false), setLeadRevenue(""), setFoundLead(null);
+                  }}
+                  className="text-sm! bg-red-bg p-2 text-theme-red font-bold rounded-md cursor-pointer"
+                >
+                  Add Later
+                </button>
+                <button
+                  onClick={() => {
+                    handleAddRevenue(), setShowRevenueModal(false), setLeadRevenue(""), setFoundLead(null);
+                  }}
+                  className="text-sm! bg-green-bg p-2 px-6.5 text-theme-green font-bold rounded-md cursor-pointer"
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <Table className="min-w-205">
         <TableHeader>
           <TableRow>
@@ -878,7 +958,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads })
                             <span className="material-symbols-outlined font-medium! text-[22px]! text-secondary">keyboard_arrow_down</span>
                           </ComboboxChips>
                           <ComboboxContent anchor={statusAnchor}>
-                            <ComboboxList classname="cursor-pointer">
+                            <ComboboxList className="cursor-pointer">
                               {leadStatuses.map((status) => (
                                 <ComboboxItem key={status.lead_status_id} value={status.lead_status_id}>
                                   {status.status_type}

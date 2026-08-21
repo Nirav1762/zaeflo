@@ -84,7 +84,7 @@ export function DashboardChart({ badgeVisibility, arrowType, dataType, chartData
         <div className="min-w-190">
           <CardHeader>
             <div>
-              <CardTitle>Yearly Revenue Trend</CardTitle>
+              <CardTitle>Annual Revenue Trend</CardTitle>
               <CardDescription>Jan – Dec {currentYear}</CardDescription>
             </div>
 

@@ -85,3 +85,11 @@ export async function addLead(payload) {
   }
   return data;
 }
+
+export async function addRevenue(payload) {
+  const response = await fetch("http://127.0.0.1:8000/api/leads/revenue", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+  if (!response.ok) {
+    console.log("api messed up");
+  }
+  return response.json();
+}

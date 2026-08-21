@@ -79,6 +79,12 @@ class Leads(Base):
         nullable=True
     )
     
+    active_deal_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("deals.deal_id"),
+        nullable=True
+    )
+    
 class UpdateLead(BaseModel):
     first_name : str
     last_name : str | None = None
@@ -100,4 +106,9 @@ class AddLead(BaseModel):
     company_name : str | None = None
     lead_source_id : int
     lead_status_id : int
+    created_at: datetime | None = None
+    repeated_on: datetime | None = None
     
+class AddRevenue(BaseModel):
+    lead_id: int
+    amount: int | None = None

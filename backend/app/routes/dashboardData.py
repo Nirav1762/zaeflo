@@ -50,20 +50,21 @@ def getDashboardData(db: Session = Depends(fetchDatabase)):
     monthlyRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= func.date_trunc("month", func.current_timestamp()))
     yearlyLeadStatement = select(func.count(Leads.lead_id)).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Leads.created_at >= func.date_trunc("year", func.current_timestamp()))
     monthlyLeadStatement = select(func.count(Leads.lead_id)).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Leads.created_at >= func.date_trunc("month", func.current_timestamp()))
-    yearlyClosedLeadStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= func.date_trunc("year", func.current_timestamp()))
-    monthlyClosedLeadStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= func.date_trunc("month", func.current_timestamp()))
+    yearlyClosedLeadStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= func.date_trunc("year", func.current_timestamp()), Deals.is_valid.is_(True))
+    monthlyClosedLeadStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= func.date_trunc("month", func.current_timestamp()), Deals.is_valid.is_(True))
     
-    monthlyRepeatedLeadsClosedStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("month", func.current_timestamp()))  
-    yearlyRepeatedLeadsClosedStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("year", func.current_timestamp()))        
-    monthlyRepeatedRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("month", func.current_timestamp()))
-    yearlyRepeatedRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("year", func.current_timestamp()))
+    monthlyRepeatedLeadsClosedStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("month", func.current_timestamp()), Deals.closed_at >= Leads.repeated_on, Deals.is_valid.is_(True))  
+    yearlyRepeatedLeadsClosedStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("year", func.current_timestamp()), Deals.closed_at >= Leads.repeated_on,  Deals.is_valid.is_(True))        
+    monthlyRepeatedRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("month", func.current_timestamp()), Deals.closed_at >= Leads.repeated_on, Deals.is_valid.is_(True))
+    yearlyRepeatedRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("year", func.current_timestamp()), Deals.closed_at >= Leads.repeated_on, Deals.is_valid.is_(True))
         
-    previousMonthRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= previousMonthDate, Deals.closed_at < currentMonthDate)
+    previousMonthRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= previousMonthDate, Deals.closed_at < currentMonthDate, Deals.is_valid.is_(True))
     previousMonthLeadsStatement = select(func.count(Leads.lead_id)).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Leads.created_at >= previousMonthDate, Leads.created_at < currentMonthDate)
-    previousMonthLeadsClosedStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, and_(Leads.lead_id == Deals.lead_id, Leads.repeated_on.is_(None))).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= previousMonthDate, Deals.closed_at < currentMonthDate)
-    previousYearRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= previousYearDate, Deals.closed_at < currentYearDate)
+    previousMonthLeadsClosedStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, and_(Leads.lead_id == Deals.lead_id, Leads.repeated_on.is_(None))).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= previousMonthDate, Deals.closed_at < currentMonthDate, Deals.is_valid.is_(True))
+    previousYearRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= previousYearDate, Deals.closed_at < currentYearDate, Deals.is_valid.is_(True))
         
-    monthlyRevenueChartStatement = (select(func.date_trunc("month", Deals.closed_at).label("month"),func.sum(Deals.amount).label("revenue")).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1,Deals.closed_at >= currentYearDate,Deals.closed_at < currentYearDate + relativedelta(years=1)).group_by(func.date_trunc("month", Deals.closed_at)).order_by(func.date_trunc("month", Deals.closed_at)))   
+    monthlyRevenueChartStatement = (select(func.date_trunc("month", Deals.closed_at).label("month"),func.sum(Deals.amount).label("revenue")).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1,Deals.closed_at >= currentYearDate,Deals.closed_at < currentYearDate + relativedelta(years=1), Deals.is_valid.is_(True)).group_by(func.date_trunc("month", Deals.closed_at)).order_by(func.date_trunc("month", Deals.closed_at)))   
+    
         
     totalYearlyRevenue = db.scalar(yearlyRevenueStatement)    
     totalMonthlyRevenue = db.scalar(monthlyRevenueStatement)    
@@ -83,7 +84,7 @@ def getDashboardData(db: Session = Depends(fetchDatabase)):
     totalMonthlyRepeatedRevenue = db.scalar(monthlyRepeatedRevenueStatement)
     totalYearlyRepeatedRevenue = db.scalar(yearlyRepeatedRevenueStatement)
     
-    
+   
     monthlyRevenueGrowth = 0
     if (totalPreviousMonthRevenue not in (None,0) and totalMonthlyRevenue not in (None,0)):
         monthlyRevenueGrowth = round(((totalMonthlyRevenue / totalPreviousMonthRevenue) - 1) * 100,2)
@@ -92,11 +93,11 @@ def getDashboardData(db: Session = Depends(fetchDatabase)):
     
     yearlyConversionRate = 0
     if(totalYearlyLeadsClosed not in (None,0) and totalYearlyLeads not in (None,0)):   
-        yearlyConversionRate = round((totalYearlyLeadsClosed / totalYearlyLeads) * 100, 2)
+        yearlyConversionRate = round((totalYearlyLeadsClosed / totalYearlyLeads) * 100)
         
     monthlyConversionRate = 0
     if(totalMonthlyLeadsClosed not in (None,0) and totalMonthlyLeads not in (None,0)):
-        monthlyConversionRate = round((totalMonthlyLeadsClosed / totalMonthlyLeads) * 100, 2)
+        monthlyConversionRate = round((totalMonthlyLeadsClosed / totalMonthlyLeads) * 100)
         
     monthlyConversionGrowth = 0
     if (totalPreviousMonthLeadsClosed not in (None,0) and totalPreviousMonthLeads not in (None,0) and monthlyConversionRate not in (None, 0)):
@@ -122,6 +123,7 @@ def getDashboardData(db: Session = Depends(fetchDatabase)):
         yearlyRevenueGrowth = round(((totalYearlyRevenue / totalPreviousYearRevenue) - 1) * 100,2)
         if (yearlyRevenueGrowth < 0 and now.day != endOfYear.day):
             yearlyRevenueGrowth = 0
+        
         
     revenueByMonth = { row.month.month: row.revenue for row in monthlyRevenueResults }
     chartData = []
@@ -160,5 +162,6 @@ def getDashboardData(db: Session = Depends(fetchDatabase)):
         "monthlyRepeatedLeadsClosed" : totalMonthlyRepeatedLeadsClosed,
         "yearlyRepeatedLeadsClosed" : totalYearlyRepeatedLeadsClosed,
         "chartData" : chartData,
-        "totalLeads" : totalLeads
+        "totalLeads" : totalLeads,
+        
     }

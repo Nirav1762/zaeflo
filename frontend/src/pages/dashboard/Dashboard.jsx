@@ -35,6 +35,24 @@ const Dashboard = () => {
       maximumFractionDigits: 2,
     }).format(amount);
 
+  const yearlyRecurringRevenuePercentage = () => {
+    const revenue = Number(dashboardData.yearlyRevenue) || 0;
+    const recurringRevenue = Number(dashboardData.yearlyRepeatedRevenue) || 0;
+
+    if (revenue === 0) return 0;
+
+    return ((recurringRevenue / revenue) * 100).toFixed(0);
+  };
+
+  const yearlyRepeatBuyersPercentage = () => {
+    const closedLeads = Number(dashboardData.yearlyClosedLeads) || 0;
+    const repeatBuyers = Number(dashboardData.yearlyRepeatedLeadsClosed) || 0;
+
+    if (closedLeads === 0) return 0;
+
+    return ((repeatBuyers / closedLeads) * 100).toFixed(0);
+  };
+
   return (
     <div className="py-5 px-6">
       <p className="text-secondary text-[11px] mb-1 pl-1">* The data depicted below is monthly</p>
@@ -43,14 +61,15 @@ const Dashboard = () => {
         <DataCard badgeVisibility={`${dashboardData.monthlyConversionGrowth != 0 ? "" : "hidden"} ${dashboardData.monthlyConversionGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.monthlyConversionGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.monthlyConversionGrowth < 0 ? "text-theme-red" : ""}`} cardThemeBg={"bg-blue-bg"} cardThemeText={"text-theme-blue"} cardIcon={"target"} cardArrow={"arrow_outward"} cardTrendData={`${dashboardData.monthlyConversionGrowth < 0 ? "-" : "+"}${dashboardData.monthlyConversionGrowth}%`} cardTitle={"Conversion Rate"} cardMainData={`${dashboardData.monthlyConversionRate}%`} cardYearlyData={`${dashboardData.yearlyConversionRate}% conversion rate maintained this year`} />
         <DataCard badgeVisibility={`${dashboardData.monthlyLeadsGrowth != 0 ? "" : "hidden"} ${dashboardData.monthlyLeadsGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.monthlyLeadsGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.monthlyLeadsGrowth < 0 ? "text-theme-red" : ""}`} cardThemeBg={"bg-orange-bg"} cardThemeText={"text-theme-orange"} cardIcon={"person_add"} cardArrow={"arrow_outward"} cardTrendData={`${dashboardData.monthlyLeadsGrowth < 0 ? "-" : "+"}${dashboardData.monthlyLeadsGrowth}%`} cardTitle={"New Leads"} cardMainData={dashboardData.monthlyLeads} cardYearlyData={`${dashboardData.yearlyLeads} unique lead${dashboardData.yearlyLeads > 1 || dashboardData.yearlyLeads == 0 ? "s" : ""} found this year`} />
         <DataCard badgeVisibility={`${dashboardData.monthlyLeadsClosedGrowth != 0 ? "" : "hidden"} ${dashboardData.monthlyLeadsClosedGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "text-theme-red" : ""}`} cardThemeBg={"bg-purple-bg"} cardThemeText={"text-theme-purple"} cardIcon={"trip"} cardArrow={"arrow_outward"} cardTrendData={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "-" : "+"}${dashboardData.monthlyLeadsClosedGrowth}%`} cardTitle={"New Leads Closed"} cardMainData={dashboardData.monthlyClosedLeads} cardYearlyData={`${dashboardData.yearlyClosedLeads} unique lead${dashboardData.yearlyClosedLeads > 1 || dashboardData.yearlyClosedLeads == 0 ? "s" : ""} closed this year`} />
-
-        <div className="col-span-4 max-lg:col-span-2 max-sm:col-span-1 grid gap-4 grid-cols-2 max-sm:grid-cols-1">
-          <DataCard badgeVisibility={`hidden`} arrowType={``} dataType={``} cardThemeBg={"bg-orange-bg"} cardThemeText={"text-theme-orange"} cardIcon={"autorenew"} cardArrow={""} cardTrendData={``} cardTitle={"Recurring Revenue"} cardMainData={formatMonthlyRevenue(dashboardData.monthlyRepeatedRevenue, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} cardYearlyData={`${formatYearlyRevenue(dashboardData.yearlyRepeatedRevenue, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} generated this year from repeat buyers`} />
-          <DataCard badgeVisibility={`hidden`} arrowType={``} dataType={``} cardThemeBg={"bg-green-bg"} cardThemeText={"text-theme-green"} cardIcon={"sentiment_very_satisfied"} cardArrow={""} cardTrendData={``} cardTitle={"Repeat Buyers"} cardMainData={dashboardData.monthlyRepeatedLeadsClosed} cardYearlyData={`${dashboardData.yearlyRepeatedLeadsClosed} buyer${dashboardData.yearlyRepeatedLeadsClosed > 1 || dashboardData.yearlyRepeatedLeadsClosed == 0 ? "s" : ""} bought again this year`} />
-        </div>
+        {dashboardData.yearlyRepeatedLeadsClosed > 0 && (
+          <div className="col-span-4 max-lg:col-span-2 max-sm:col-span-1 grid gap-4 grid-cols-2 max-sm:grid-cols-1">
+            <DataCard badgeVisibility={`hidden`} arrowType={``} dataType={``} cardThemeBg={"bg-orange-bg"} cardThemeText={"text-theme-orange"} cardIcon={"autorenew"} cardArrow={""} cardTrendData={``} cardTitle={"Annual Repeat Revenue"} cardMainData={formatMonthlyRevenue(dashboardData.yearlyRepeatedRevenue, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} cardYearlyData={yearlyRecurringRevenuePercentage() != 0 ? `${yearlyRecurringRevenuePercentage()}% of your revenue this year came from repeat buyers alone` : ""} />
+            <DataCard badgeVisibility={`hidden`} arrowType={``} dataType={``} cardThemeBg={"bg-green-bg"} cardThemeText={"text-theme-green"} cardIcon={"sentiment_very_satisfied"} cardArrow={""} cardTrendData={``} cardTitle={"Annual Repeat Buyers"} cardMainData={dashboardData.yearlyRepeatedLeadsClosed} cardYearlyData={yearlyRepeatBuyersPercentage() != 0 ? `${yearlyRepeatBuyersPercentage()}% of your customers this year were repeat buyers` : ""} />
+          </div>
+        )}
       </div>
       <DashboardChart badgeVisibility={`${dashboardData.yearlyRevenueGrowth != 0 ? "" : "hidden"} ${dashboardData.yearlyRevenueGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.yearlyRevenueGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.yearlyRevenueGrowth < 0 ? "text-theme-red" : ""}`} chartData={dashboardData.chartData} isoCode={dashboardData.isoCode} currencyCode={dashboardData.currencyCode} yearlyRevenueGrowth={dashboardData.yearlyRevenueGrowth} />
-      <DashboardTable leads={recentLeads} leadSources={leadSources} leadStatuses={leadStatuses} totalLeads={dashboardData.totalLeads} />
+      <DashboardTable leads={recentLeads} leadSources={leadSources} leadStatuses={leadStatuses} totalLeads={dashboardData.totalLeads} dashboardData={dashboardData} />
     </div>
   );
 };
