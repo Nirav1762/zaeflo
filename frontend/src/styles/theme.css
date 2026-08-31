@@ -8,7 +8,7 @@
   --theme-sidebar-bg: #ffffff;
   --theme-header-bg: #ffffff;
   --theme-component-bg: #ffffff;
-  --theme-component-border: #00000014;
+  --theme-component-border: #0000001e;
 
   /* Theme */
   --theme-violet-bg: #5b4cf5;
@@ -42,21 +42,15 @@
 
 .dark {
   /* Typography */
-  --theme-text-primary: #e8eaf0;
-  /*for different component color */
   --theme-text-primary: #dadbde;
-
   --theme-text-secondary: #8b8fa8;
 
   /* Core */
   --theme-body-bg: #0a0b0f;
   --theme-sidebar-bg: #0e1016;
   --theme-header-bg: #0d1117;
-  --theme-component-border: #94a3b81a;
-  /* --theme-component-bg: #161c26; */
-
-  /* for different component color */
-  --theme-component-bg: #0e1016;
+  --theme-component-border: #ffffff12;
+  --theme-component-bg: #12141a;
 
   /* Theme */
   --theme-violet-bg: #7c6af7;
@@ -79,8 +73,6 @@
   --theme-button-dot-color: #94a3b8;
 
   /* Input */
-  /* --theme-input-bg: #161c26; */
-  /*for different component color */
   --theme-input-bg: #0e1016;
 }
 

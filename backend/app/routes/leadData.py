@@ -8,6 +8,8 @@ from app.models.deals import Deals
 from app.models.workspaces import Workspaces
 from app.database.connection import sessionLocal
 
+from app.auth.auth import authenticateUser
+
 router = APIRouter(prefix="/api/leads", tags=["Leads"])
 
 def fetchDatabase():
@@ -18,9 +20,10 @@ def fetchDatabase():
         db.close()
 
 @router.get("/")
-def getLeads(db: Session = Depends(fetchDatabase)):
-    recentLeadsStatement = (select(Leads).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).order_by(func.greatest(Leads.repeated_on,Leads.created_at).desc(),Leads.lead_id.desc()).limit(50))
-    totalLeadsCountStatement = select(func.count(Leads.lead_id)).where(Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1)
+def getLeads(currentUser = Depends(authenticateUser) ,db: Session = Depends(fetchDatabase)):
+    workspaceId = currentUser["workspace_id"]
+    recentLeadsStatement = (select(Leads).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId).order_by(func.greatest(Leads.repeated_on,Leads.created_at).desc(),Leads.lead_id.desc()).limit(50))
+    totalLeadsCountStatement = select(func.count(Leads.lead_id)).where(Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId)
     
     recentLeads = db.scalars(recentLeadsStatement).all()
     totalLeadsCount = db.scalar(totalLeadsCountStatement)
@@ -31,11 +34,20 @@ def getLeads(db: Session = Depends(fetchDatabase)):
     return recentLeads
 
 @router.patch("/update/{lead_id}")
-def updateLead(lead: UpdateLead, lead_id: int, db: Session = Depends(fetchDatabase)):
+def updateLead(lead: UpdateLead, lead_id: int, currentUser = Depends(authenticateUser), db: Session = Depends(fetchDatabase)):
+    workspaceId = currentUser["workspace_id"]
     try:
-        prevLeadStatus = db.scalar(select(Leads.lead_status_id).where(Leads.lead_id == lead_id))
+        leadWorkspaceId = db.scalar(
+            select(Leads.workspace_id)
+            .where(Leads.lead_id == lead_id)
+        )
+
+        if leadWorkspaceId != workspaceId:
+            raise HTTPException(status_code=404, detail="Lead not found")
+        
+        prevLeadStatus = db.scalar(select(Leads.lead_status_id).where(Leads.lead_id == lead_id, Leads.workspace_id == workspaceId))
         currentLeadStatus = lead.lead_status_id
-        hasActiveDeal = db.scalar(select(Leads.active_deal_id).where(Leads.lead_id == lead_id)) 
+        hasActiveDeal = db.scalar(select(Leads.active_deal_id).where(Leads.lead_id == lead_id, Leads.workspace_id == workspaceId)) 
                 
         if(hasActiveDeal is None and prevLeadStatus != currentLeadStatus and currentLeadStatus == 3): 
             result = db.execute(insert(Deals).values(lead_id = lead_id).returning(Deals.deal_id)) 
@@ -100,9 +112,11 @@ def findLead(first_name: str, lead_id: int | None = None, email: str | None = No
     return lead
 
 @router.post("/add")
-def addLead(lead: AddLead, db: Session = Depends(fetchDatabase)):
+def addLead(lead: AddLead, currentUser = Depends(authenticateUser), db: Session = Depends(fetchDatabase)):
     try:
-        resultLeadId = db.execute(insert(Leads).values(**lead.model_dump(exclude_none=True)).returning(Leads.lead_id))     
+        leadData = lead.model_dump(exclude_none=True)
+        leadData["workspace_id"] = currentUser["workspace_id"]
+        resultLeadId = db.execute(insert(Leads).values(**leadData).returning(Leads.lead_id))     
         leadId = resultLeadId.scalar_one()
         
         if(lead.lead_status_id == 3):

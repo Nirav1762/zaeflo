@@ -1,5 +1,6 @@
 export async function fetchRecentLeads() {
-  const response = await fetch("http://127.0.0.1:8000/api/leads/");
+  const token = localStorage.getItem("accessToken");
+  const response = await fetch("http://127.0.0.1:8000/api/leads/", { headers: { Authorization: `Bearer ${token}` } });
 
   if (!response.ok) {
     throw new Error(`HTTP error! Status: ${response.status}`);
@@ -9,7 +10,8 @@ export async function fetchRecentLeads() {
 }
 
 export async function fetchLeadStatuses() {
-  const response = await fetch("http://127.0.0.1:8000/api/leads/status/");
+  const token = localStorage.getItem("accessToken");
+  const response = await fetch("http://127.0.0.1:8000/api/leads/status/", { headers: { Authorization: `Bearer ${token}` } });
 
   if (!response.ok) {
     throw new Error(`HTTP error! Status: ${response.status}`);
@@ -19,7 +21,8 @@ export async function fetchLeadStatuses() {
 }
 
 export async function fetchLeadSources() {
-  const response = await fetch("http://127.0.0.1:8000/api/leads/source/");
+  const token = localStorage.getItem("accessToken");
+  const response = await fetch("http://127.0.0.1:8000/api/leads/source/", { headers: { Authorization: `Bearer ${token}` } });
 
   if (!response.ok) {
     throw new Error(`HTTP error! Status: ${response.status}`);
@@ -29,7 +32,8 @@ export async function fetchLeadSources() {
 }
 
 export async function updateLead(leadId, payload) {
-  const response = await fetch(`http://127.0.0.1:8000/api/leads/update/${leadId}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+  const token = localStorage.getItem("accessToken");
+  const response = await fetch(`http://127.0.0.1:8000/api/leads/update/${leadId}`, { method: "PATCH", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
   const data = await response.json();
   if (!response.ok) {
     throw {
@@ -42,7 +46,8 @@ export async function updateLead(leadId, payload) {
 }
 
 export async function deleteLead(leadId) {
-  const response = await fetch(`http://127.0.0.1:8000/api/leads/delete/${leadId}`, { method: "DELETE" });
+  const token = localStorage.getItem("accessToken");
+  const response = await fetch(`http://127.0.0.1:8000/api/leads/delete/${leadId}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
   if (!response.ok) {
     throw new Error("Failed to delete lead");
   }
@@ -51,6 +56,7 @@ export async function deleteLead(leadId) {
 }
 
 export async function fetchLead(params) {
+  const token = localStorage.getItem("accessToken");
   const searchParams = new URLSearchParams();
   if (params.lead_id != null) {
     searchParams.set("lead_id", params.lead_id);
@@ -63,7 +69,7 @@ export async function fetchLead(params) {
   if (params.phone) {
     searchParams.set("phone", params.phone);
   }
-  const response = await fetch(`http://127.0.0.1:8000/api/leads/find?${searchParams.toString()}`);
+  const response = await fetch(`http://127.0.0.1:8000/api/leads/find?${searchParams.toString()}`, { headers: { Authorization: `Bearer ${token}` } });
   const data = await response.json();
 
   if (!response.ok) {
@@ -74,7 +80,8 @@ export async function fetchLead(params) {
 }
 
 export async function addLead(payload) {
-  const response = await fetch(`http://127.0.0.1:8000/api/leads/add`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+  const token = localStorage.getItem("accessToken");
+  const response = await fetch(`http://127.0.0.1:8000/api/leads/add`, { method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
   const data = await response.json();
 
   if (!response.ok) {
@@ -87,7 +94,8 @@ export async function addLead(payload) {
 }
 
 export async function addRevenue(payload) {
-  const response = await fetch("http://127.0.0.1:8000/api/leads/revenue", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+  const token = localStorage.getItem("accessToken");
+  const response = await fetch("http://127.0.0.1:8000/api/leads/revenue", { method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
   if (!response.ok) {
     console.log("api messed up");
   }

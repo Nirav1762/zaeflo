@@ -179,7 +179,6 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
   async function handleAddLead() {
     if (!allowSave(newLead)) return;
     let payload = {
-      workspace_id: 1,
       first_name: newLead.first_name.charAt(0).toUpperCase() + newLead.first_name.slice(1).toLowerCase(),
       last_name: newLead.last_name ? newLead.last_name.charAt(0).toUpperCase() + newLead.last_name.slice(1).toLowerCase() : null,
       email: newLead.email?.toLowerCase().trim() || null,
@@ -412,7 +411,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
       {viewLead && (
         <div className="fixed h-screen w-screen top-0 left-0 bg-primary/20 dark:bg-primary/5 backdrop-blur-xs z-999 px-5">
           <div className="w-full h-full flex justify-center items-center">
-            <div className="bg-component-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden">
+            <div className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden">
               <div className="p-4 border-b border-component-border">
                 {foundLead.isRepeatBuyer && (
                   <div className="relative pl-6 mb-5 flex items-center">
@@ -511,7 +510,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     <label htmlFor="source" className="block text-primary font-bold mb-1 text-[14px]">
                       Source
                     </label>
-                    <Combobox id="source" readOnly={editedLead ? false : true} autoHighlight items={leadSources} onValueChange={(value) => setEditedLead({ ...editedLead, lead_source_id: value })}>
+                    <Combobox id="source" readOnly={editedLead ? false : true} autoHighlight items={leadSources} value={editedLead ? editedLead.lead_source_id : foundLead.lead_source_id} onValueChange={(value) => setEditedLead({ ...editedLead, lead_source_id: value })}>
                       <ComboboxChips ref={sourceAnchor}>
                         <ComboboxValue>
                           <React.Fragment>
@@ -538,7 +537,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     <label htmlFor="status" className="block text-primary font-bold mb-1 text-[14px]">
                       Status
                     </label>
-                    <Combobox id="status" readOnly={editedLead ? false : true} autoHighlight items={leadStatuses} onValueChange={(value) => setEditedLead({ ...editedLead, lead_status_id: value })}>
+                    <Combobox id="status" readOnly={editedLead ? false : true} value={editedLead ? editedLead.lead_source_id : foundLead.lead_source_id} autoHighlight items={leadStatuses} onValueChange={(value) => setEditedLead({ ...editedLead, lead_status_id: value })}>
                       <ComboboxChips ref={statusAnchor}>
                         <ComboboxValue>
                           <React.Fragment>
@@ -621,7 +620,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
       {toggleAddLead && (
         <div className="fixed h-screen w-screen top-0 left-0 bg-primary/20 dark:bg-primary/5 backdrop-blur-xs z-999 px-5">
           <div className="w-full h-full flex justify-center items-center">
-            <div className="bg-component-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden">
+            <div className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden">
               <div className="p-4 border-b border-component-border">
                 <form className="grid grid-cols-2 gap-x-3 gap-y-4">
                   <div>
@@ -710,7 +709,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     <label htmlFor="source" className="block text-primary font-bold mb-1 text-[14px]">
                       Source
                     </label>
-                    <Combobox id="source" autoHighlight items={leadSources} onValueChange={(value) => setNewLead({ ...newLead, lead_source_id: value })}>
+                    <Combobox id="source" autoHighlight items={leadSources} value={newLead?.lead_source_id} onValueChange={(value) => setNewLead({ ...newLead, lead_source_id: value })}>
                       <ComboboxChips ref={sourceAnchor}>
                         <ComboboxValue>
                           <React.Fragment>
@@ -737,7 +736,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     <label htmlFor="status" className="block text-primary font-bold mb-1 text-[14px]">
                       Status
                     </label>
-                    <Combobox id="status" autoHighlight items={leadStatuses} onValueChange={(value) => setNewLead({ ...newLead, lead_status_id: value })}>
+                    <Combobox id="status" autoHighlight items={leadStatuses} value={newLead?.lead_status_id} onValueChange={(value) => setNewLead({ ...newLead, lead_status_id: value })}>
                       <ComboboxChips ref={statusAnchor}>
                         <ComboboxValue>
                           <React.Fragment>
@@ -784,7 +783,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
       {showRevenueModal && (
         <div className="fixed h-screen w-screen top-0 left-0 bg-primary/20 dark:bg-primary/5 backdrop-blur-xs z-999 px-5">
           <div className="w-full h-full flex justify-center items-center">
-            <div className="bg-component-bg w-full max-w-130 border border-component-border rounded-xl overflow-hidden">
+            <div className="bg-input-bg w-full max-w-130 border border-component-border rounded-xl overflow-hidden">
               <div className="py-4 px-3 border-b border-component-border">
                 <h3 className="font-bold text-primary text-[16px] mb-1">Add Revenue</h3>
                 <div className="relative">
@@ -851,7 +850,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
             leads.map(
               (lead, index) =>
                 index < 10 && (
-                  <TableRow key={lead.lead_id} className={`${editableRow == lead.lead_id ? "bg-hover-bg/50 dark:bg-hover-bg/20" : ""}`}>
+                  <TableRow key={lead.lead_id} className={`${editableRow == lead.lead_id ? "bg-hover-bg/50 dark:bg-hover-bg/12" : ""}`}>
                     <TableCell className="text-secondary text-[11px] px-5 py-4">L-{lead.lead_number}</TableCell>
                     <TableCell className="px-5 py-4">
                       {editableRow == lead.lead_id ? (
@@ -915,7 +914,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     </TableCell>
                     <TableCell className="font-medium px-5 py-4">
                       {lead.lead_id == editableRow ? (
-                        <Combobox autoHighlight items={leadSources} onValueChange={(value) => setEditedLead({ ...editedLead, lead_source_id: value })}>
+                        <Combobox autoHighlight items={leadSources} value={editedLead ? editedLead.lead_source_id : lead.lead_source_id} onValueChange={(value) => setEditedLead({ ...editedLead, lead_source_id: value })}>
                           <ComboboxChips ref={sourceAnchor}>
                             <ComboboxValue>
                               <React.Fragment>
@@ -945,7 +944,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     </TableCell>
                     <TableCell className="font-medium px-5 py-4">
                       {lead.lead_id == editableRow ? (
-                        <Combobox autoHighlight items={leadStatuses} onValueChange={(value) => setEditedLead({ ...editedLead, lead_status_id: value })}>
+                        <Combobox autoHighlight items={leadStatuses} value={editedLead ? editedLead.lead_status_id : lead.lead_status_id} onValueChange={(value) => setEditedLead({ ...editedLead, lead_status_id: value })}>
                           <ComboboxChips ref={statusAnchor}>
                             <ComboboxValue>
                               <React.Fragment>

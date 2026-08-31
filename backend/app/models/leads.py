@@ -98,7 +98,6 @@ class UpdateLead(BaseModel):
     
     
 class AddLead(BaseModel):
-    workspace_id : int
     first_name : str
     last_name : str | None = None
     email : EmailStr | None = None

@@ -1,8 +1,13 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from dotenv import load_dotenv
+import os
 
-DATATBASE_URL = "postgresql://postgres:Nirav567$.@localhost:5432/zaeflo_dev"
-engine = create_engine(DATATBASE_URL)
+
+load_dotenv()
+
+DatabaseUrl = os.getenv("DATABASE_URL")
+engine = create_engine(DatabaseUrl)
 
 sessionLocal = sessionmaker(
     autocommit=False,

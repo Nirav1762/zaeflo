@@ -13,6 +13,8 @@ from app.models.deals import Deals
 from datetime import datetime, timezone
 from dateutil.relativedelta import relativedelta
 
+from app.auth.auth import authenticateUser
+
 router = APIRouter(prefix="/api/dashboard-data", tags=["Dashboard Data"])
 
 def fetchDatabase():
@@ -24,9 +26,9 @@ def fetchDatabase():
     
 
 @router.get("/")
-
-def getDashboardData(db: Session = Depends(fetchDatabase)):    
-    userCountryStatement = select(Countries).join(Workspaces, Workspaces.country_id == Countries.country_id).where(Workspaces.workspace_id == 1)
+def getDashboardData(currentUser = Depends(authenticateUser) ,db: Session = Depends(fetchDatabase)):    
+    workspaceId = currentUser["workspace_id"]
+    userCountryStatement = select(Countries).join(Workspaces, Workspaces.country_id == Countries.country_id).where(Workspaces.workspace_id == workspaceId)
     country = db.scalar(userCountryStatement)
 
     userCountryISO = country.iso_code
@@ -44,26 +46,26 @@ def getDashboardData(db: Session = Depends(fetchDatabase)):
     endOfMonth = currentMonthDate + relativedelta(months=1) - relativedelta(days=1)
     endOfYear = currentYearDate + relativedelta(years=1) - relativedelta(days=1)
     
-    totalLeadsStatement = select(func.count(Leads.lead_id)).where(Leads.workspace_id == 1)
+    totalLeadsStatement = select(func.count(Leads.lead_id)).where(Leads.workspace_id == workspaceId)
     
-    yearlyRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= func.date_trunc("year", func.current_timestamp()))
-    monthlyRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= func.date_trunc("month", func.current_timestamp()))
-    yearlyLeadStatement = select(func.count(Leads.lead_id)).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Leads.created_at >= func.date_trunc("year", func.current_timestamp()))
-    monthlyLeadStatement = select(func.count(Leads.lead_id)).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Leads.created_at >= func.date_trunc("month", func.current_timestamp()))
-    yearlyClosedLeadStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= func.date_trunc("year", func.current_timestamp()), Deals.is_valid.is_(True))
-    monthlyClosedLeadStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= func.date_trunc("month", func.current_timestamp()), Deals.is_valid.is_(True))
+    yearlyRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId).where(Deals.closed_at >= func.date_trunc("year", func.current_timestamp()))
+    monthlyRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId).where(Deals.closed_at >= func.date_trunc("month", func.current_timestamp()))
+    yearlyLeadStatement = select(func.count(Leads.lead_id)).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId).where(Leads.created_at >= func.date_trunc("year", func.current_timestamp()))
+    monthlyLeadStatement = select(func.count(Leads.lead_id)).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId).where(Leads.created_at >= func.date_trunc("month", func.current_timestamp()))
+    yearlyClosedLeadStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId).where(Deals.closed_at >= func.date_trunc("year", func.current_timestamp()), Deals.is_valid.is_(True))
+    monthlyClosedLeadStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces ,Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId).where(Deals.closed_at >= func.date_trunc("month", func.current_timestamp()), Deals.is_valid.is_(True))
     
-    monthlyRepeatedLeadsClosedStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("month", func.current_timestamp()), Deals.closed_at >= Leads.repeated_on, Deals.is_valid.is_(True))  
-    yearlyRepeatedLeadsClosedStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("year", func.current_timestamp()), Deals.closed_at >= Leads.repeated_on,  Deals.is_valid.is_(True))        
-    monthlyRepeatedRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("month", func.current_timestamp()), Deals.closed_at >= Leads.repeated_on, Deals.is_valid.is_(True))
-    yearlyRepeatedRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("year", func.current_timestamp()), Deals.closed_at >= Leads.repeated_on, Deals.is_valid.is_(True))
+    monthlyRepeatedLeadsClosedStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("month", func.current_timestamp()), Deals.closed_at >= Leads.repeated_on, Deals.is_valid.is_(True))  
+    yearlyRepeatedLeadsClosedStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("year", func.current_timestamp()), Deals.closed_at >= Leads.repeated_on,  Deals.is_valid.is_(True))        
+    monthlyRepeatedRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("month", func.current_timestamp()), Deals.closed_at >= Leads.repeated_on, Deals.is_valid.is_(True))
+    yearlyRepeatedRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Deals.lead_id == Leads.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId, Leads.repeated_on.is_not(None), Deals.closed_at >= func.date_trunc("year", func.current_timestamp()), Deals.closed_at >= Leads.repeated_on, Deals.is_valid.is_(True))
         
-    previousMonthRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= previousMonthDate, Deals.closed_at < currentMonthDate, Deals.is_valid.is_(True))
-    previousMonthLeadsStatement = select(func.count(Leads.lead_id)).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Leads.created_at >= previousMonthDate, Leads.created_at < currentMonthDate)
-    previousMonthLeadsClosedStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, and_(Leads.lead_id == Deals.lead_id, Leads.repeated_on.is_(None))).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= previousMonthDate, Deals.closed_at < currentMonthDate, Deals.is_valid.is_(True))
-    previousYearRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1).where(Deals.closed_at >= previousYearDate, Deals.closed_at < currentYearDate, Deals.is_valid.is_(True))
+    previousMonthRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId).where(Deals.closed_at >= previousMonthDate, Deals.closed_at < currentMonthDate, Deals.is_valid.is_(True))
+    previousMonthLeadsStatement = select(func.count(Leads.lead_id)).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId).where(Leads.created_at >= previousMonthDate, Leads.created_at < currentMonthDate)
+    previousMonthLeadsClosedStatement = select(func.count(func.distinct(Deals.lead_id))).join(Leads, and_(Leads.lead_id == Deals.lead_id, Leads.repeated_on.is_(None))).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId).where(Deals.closed_at >= previousMonthDate, Deals.closed_at < currentMonthDate, Deals.is_valid.is_(True))
+    previousYearRevenueStatement = select(func.sum(Deals.amount)).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId).where(Deals.closed_at >= previousYearDate, Deals.closed_at < currentYearDate, Deals.is_valid.is_(True))
         
-    monthlyRevenueChartStatement = (select(func.date_trunc("month", Deals.closed_at).label("month"),func.sum(Deals.amount).label("revenue")).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == 1,Deals.closed_at >= currentYearDate,Deals.closed_at < currentYearDate + relativedelta(years=1), Deals.is_valid.is_(True)).group_by(func.date_trunc("month", Deals.closed_at)).order_by(func.date_trunc("month", Deals.closed_at)))   
+    monthlyRevenueChartStatement = (select(func.date_trunc("month", Deals.closed_at).label("month"),func.sum(Deals.amount).label("revenue")).join(Leads, Leads.lead_id == Deals.lead_id).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId,Deals.closed_at >= currentYearDate,Deals.closed_at < currentYearDate + relativedelta(years=1), Deals.is_valid.is_(True)).group_by(func.date_trunc("month", Deals.closed_at)).order_by(func.date_trunc("month", Deals.closed_at)))   
     
         
     totalYearlyRevenue = db.scalar(yearlyRevenueStatement)    

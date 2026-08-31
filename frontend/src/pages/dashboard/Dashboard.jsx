@@ -11,10 +11,7 @@ const Dashboard = () => {
   const { data: recentLeads = [] } = useQuery({ queryKey: ["recentLeads"], queryFn: fetchRecentLeads });
   const { data: leadSources = [] } = useQuery({ queryKey: ["leadSources"], queryFn: fetchLeadSources });
   const { data: leadStatuses = [] } = useQuery({ queryKey: ["leadStatuses"], queryFn: fetchLeadStatuses });
-  const { data: dashboardData } = useQuery({
-    queryKey: ["dashboardData"],
-    queryFn: fetchDashboardData,
-  });
+  const { data: dashboardData } = useQuery({ queryKey: ["dashboardData"], queryFn: fetchDashboardData });
 
   if (!dashboardData) {
     return <div className="h-108"></div>;
@@ -55,7 +52,7 @@ const Dashboard = () => {
 
   return (
     <div className="py-5 px-6">
-      <p className="text-secondary text-[11px] mb-1 pl-1">* The data depicted below is monthly</p>
+      <p className="text-secondary text-[11px] mb-1 pl-1">* The data depicted below is monthly and resets at the start of every month</p>
       <div className="grid grid-cols-4 gap-4 mb-5 max-lg:grid-cols-2 max-sm:grid-cols-1">
         <DataCard badgeVisibility={`${dashboardData.monthlyRevenueGrowth != 0 ? "" : "hidden"} ${dashboardData.monthlyRevenueGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.monthlyRevenueGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.monthlyRevenueGrowth < 0 ? "text-theme-red" : ""}`} cardThemeBg={"bg-green-bg"} cardThemeText={"text-theme-green"} cardIcon={"money_bag"} cardArrow={"arrow_outward"} cardTrendData={`${dashboardData.monthlyRevenueGrowth < 0 ? "-" : "+"}${dashboardData.monthlyRevenueGrowth}%`} cardTitle={"Revenue"} cardMainData={formatMonthlyRevenue(dashboardData.monthlyRevenue, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} cardYearlyData={`${formatYearlyRevenue(dashboardData.yearlyRevenue, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} generated this year`} />
         <DataCard badgeVisibility={`${dashboardData.monthlyConversionGrowth != 0 ? "" : "hidden"} ${dashboardData.monthlyConversionGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.monthlyConversionGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.monthlyConversionGrowth < 0 ? "text-theme-red" : ""}`} cardThemeBg={"bg-blue-bg"} cardThemeText={"text-theme-blue"} cardIcon={"target"} cardArrow={"arrow_outward"} cardTrendData={`${dashboardData.monthlyConversionGrowth < 0 ? "-" : "+"}${dashboardData.monthlyConversionGrowth}%`} cardTitle={"Conversion Rate"} cardMainData={`${dashboardData.monthlyConversionRate}%`} cardYearlyData={`${dashboardData.yearlyConversionRate}% conversion rate maintained this year`} />

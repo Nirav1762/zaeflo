@@ -5,6 +5,8 @@ import { useMatches } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { fetchDashboardData } from "@/api/dashboardData";
 
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/shadcn/dropdown-menu";
+
 const Header = ({ toggleSidebar }) => {
   const [toggleDarkMode, setToggleDarkMode] = useState(false);
   const matches = useMatches();
@@ -39,13 +41,31 @@ const Header = ({ toggleSidebar }) => {
         {dashboardData && <p className={`text-secondary text-[12px] leading-none mb-0.75 ${toggleSidebar ? "mb-1" : "mb-0.75"}`}>{currentDate}</p>}
       </div>
       <div className="flex items-center gap-x-2">
-        <button className="p-2.5 rounded-lg border border-component-border bg-component-bg flex items-center">
+        <button className="p-2.5 rounded-lg border border-component-border bg-popover/50 flex items-center">
           <span className="material-symbols-outlined text-[15px]! text-secondary">notifications</span>
         </button>
-        <button onClick={() => setToggleDarkMode(!toggleDarkMode)} className="p-2.5 rounded-lg border border-component-border bg-component-bg flex items-center">
+        <button onClick={() => setToggleDarkMode(!toggleDarkMode)} className="p-2.5 rounded-lg border border-component-border bg-popover/50 flex items-center">
           <span className="material-symbols-outlined dark-mode-icon hidden! dark:block!">sunny</span>
           <span className="material-symbols-outlined dark-mode-icon block! dark:hidden!">dark_mode</span>
         </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger className="bg-purple-bg  px-2.25 py-2 tracking-[0.5px] text-[13px]! leading-[1.62]! text-theme-purple! rounded-lg font-bold!">NP</DropdownMenuTrigger>
+          <DropdownMenuContent className={`${toggleSidebar ? "mt-3.5" : "mt-1.75"}`}>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>My Account</DropdownMenuLabel>
+              <DropdownMenuItem className="cursor-pointer">Profile</DropdownMenuItem>
+              <DropdownMenuItem className="cursor-pointer">Settings</DropdownMenuItem>
+              <DropdownMenuItem className="cursor-pointer">Team</DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem className="cursor-pointer">Help & Support</DropdownMenuItem>
+              <DropdownMenuItem className="cursor-pointer" variant="destructive">
+                Log Out
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <div className="absolute bottom-0 left-0 w-full border-b border-component-border"></div>
     </div>
