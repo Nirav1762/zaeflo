@@ -9,9 +9,12 @@ import { Link } from "react-router-dom";
 import { badgeColors } from "@/data/badgeColor";
 import { addLead, addRevenue, deleteLead, fetchLead, updateLead } from "@/api/leadData";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { fetchUser } from "@/api/userDetails";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 
 export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, dashboardData }) {
+  const { data: userDetail } = useQuery({ queryKey: ["userDetails"], queryFn: fetchUser });
+
   const [editableRow, setEditableRow] = useState();
   const [editedLead, setEditedLead] = useState(null);
   const [deleteSelectedLead, setdeleteSelectedLead] = useState([null, false]);
@@ -479,7 +482,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                         id="phone"
                         readOnly={editedLead ? false : true}
                         className={`bg-input-bg w-full border border-component-border p-2 pr-8 ${editedLead && !isDuplicatePhone && (editedLead?.phone?.trim() != "" || editedLead?.email.trim() != "") ? "focus:border-violet-bg" : ""} text-primary rounded-md ${(editedLead?.phone?.trim() == "" && editedLead?.email?.trim() == "") || isDuplicatePhone ? "outline-theme-red outline-1" : "outline-none"} text-[14px]!`}
-                        placeholder={foundLead?.phone ? foundLead.phone : "9106704826"}
+                        placeholder={foundLead?.phone ? foundLead.phone : "9999999999"}
                         value={editedLead ? editedLead.phone : foundLead?.phone ?? ""}
                         onChange={(e) => {
                           setEditedLead({ ...editedLead, phone: e.target.value }), setIsDuplicatePhone(false);
@@ -502,7 +505,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     <label htmlFor="companyName" className="block text-primary font-bold mb-1 text-[14px]">
                       Company Name
                     </label>
-                    <input type="text" id="CompanyName" readOnly={editedLead ? false : true} className={`bg-input-bg w-full border border-component-border p-2 pr-8 ${editedLead ? "focus:border-violet-bg" : ""} text-primary rounded-md outline-none text-[14px]!`} placeholder={foundLead?.company_name ? foundLead.company_name : "Galent Media"} value={editedLead ? editedLead.company_name : foundLead?.company_name ?? ""} onChange={(e) => setEditedLead({ ...editedLead, company_name: e.target.value })} />
+                    <input type="text" id="CompanyName" readOnly={editedLead ? false : true} className={`bg-input-bg w-full border border-component-border p-2 pr-8 ${editedLead ? "focus:border-violet-bg" : ""} text-primary rounded-md outline-none text-[14px]!`} placeholder={foundLead?.company_name ? foundLead.company_name : userDetail.company} value={editedLead ? editedLead.company_name : foundLead?.company_name ?? ""} onChange={(e) => setEditedLead({ ...editedLead, company_name: e.target.value })} />
                     {editedLead && <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary!">edit</span>}
                   </div>
 
@@ -679,7 +682,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                         type="tel"
                         id="phone"
                         className={`bg-input-bg w-full border border-component-border p-2 pr-8 ${!isDuplicatePhone && newLead?.phone?.trim() != "" && newLead?.email?.trim() != "" ? "focus:border-violet-bg" : ""} text-primary rounded-md ${(newLead?.phone?.trim() == "" && newLead?.email?.trim() == "") || isDuplicatePhone ? "outline-theme-red outline-1" : "outline-none"} text-[14px]!`}
-                        placeholder="9106704826"
+                        placeholder="999999999"
                         onChange={(e) => {
                           setNewLead({ ...newLead, phone: e.target.value }), setIsDuplicatePhone(false);
                         }}
@@ -701,7 +704,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     <label htmlFor="companyName" className="block text-primary font-bold mb-1 text-[14px]">
                       Company Name
                     </label>
-                    <input type="text" id="CompanyName" className={`bg-input-bg w-full border border-component-border p-2 pr-8 focus:border-violet-bg text-primary rounded-md outline-none text-[14px]!`} placeholder="Galent Media" onChange={(e) => setNewLead({ ...newLead, company_name: e.target.value })} />
+                    <input type="text" id="CompanyName" className={`bg-input-bg w-full border border-component-border p-2 pr-8 focus:border-violet-bg text-primary rounded-md outline-none text-[14px]!`} placeholder={userDetail.company} onChange={(e) => setNewLead({ ...newLead, company_name: e.target.value })} />
                     <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary!">edit</span>
                   </div>
 
@@ -905,7 +908,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                       {editableRow == lead.lead_id ? (
                         <div className="relative w-fit">
                           <label htmlFor="companyName" className="hidden"></label>
-                          <input type="text" id="companyName" className={`bg-input-bg border border-component-border p-2 ${editedLead ? "focus:border-violet-bg" : ""} text-primary rounded-md outline-none text-[13px]!`} size={lead.company_name ? lead.company_name.length + 5 : 30} value={editedLead.company_name} placeholder={lead.company_name ? lead.company_name : "Galent Media"} onChange={(e) => setEditedLead({ ...editedLead, company_name: e.target.value })} />
+                          <input type="text" id="companyName" className={`bg-input-bg border border-component-border p-2 ${editedLead ? "focus:border-violet-bg" : ""} text-primary rounded-md outline-none text-[13px]!`} size={lead.company_name ? lead.company_name.length + 5 : 30} value={editedLead.company_name} placeholder={lead.company_name ? lead.company_name : userDetail?.company} onChange={(e) => setEditedLead({ ...editedLead, company_name: e.target.value })} />
                           {editedLead && <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-[12px]! text-secondary!">edit</span>}
                         </div>
                       ) : (

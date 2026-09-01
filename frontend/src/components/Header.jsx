@@ -2,25 +2,54 @@ import React from "react";
 import { useState, useEffect } from "react";
 import { useMatches } from "react-router-dom";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchDashboardData } from "@/api/dashboardData";
+import { fetchUser, updateUser } from "@/api/userDetails";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/shadcn/dropdown-menu";
 
 const Header = ({ toggleSidebar }) => {
-  const [toggleDarkMode, setToggleDarkMode] = useState(false);
   const matches = useMatches();
   const currentMatch = matches[matches.length - 1];
   const title = currentMatch.handle?.title;
 
-  const { data: dashboardData } = useQuery({
-    queryKey: ["dashboardData"],
-    queryFn: fetchDashboardData,
-  });
+  const { data: dashboardData } = useQuery({ queryKey: ["dashboardData"], queryFn: fetchDashboardData });
+  const { data: userDetail } = useQuery({ queryKey: ["userDetails"], queryFn: fetchUser });
+  const [toggleDarkMode, setToggleDarkMode] = useState(null);
+
+  const queryClient = useQueryClient();
+
+  async function updateUserTheme(theme) {
+    const payload = {
+      user_theme: theme ?? null,
+    };
+    try {
+      await updateUser(payload);
+      await queryClient.invalidateQueries({ queryKey: ["userDetails"] });
+    } catch (error) {
+      console.error(error);
+    }
+  }
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", toggleDarkMode);
+    if (!userDetail || toggleDarkMode !== null) return;
+
+    setToggleDarkMode(userDetail.theme === "dark");
+  }, [userDetail, toggleDarkMode]);
+
+  useEffect(() => {
+    if (!userDetail || toggleDarkMode === null) return;
+
+    if (toggleDarkMode) {
+      document.documentElement.classList.add("dark");
+      updateUserTheme("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+      updateUserTheme(null);
+    }
   }, [toggleDarkMode]);
+
+  const initials = `${userDetail?.first_name?.[0] ?? ""}${userDetail?.last_name?.[0] ?? ""}`.toUpperCase();
 
   const now = new Date();
   const date = now.toLocaleDateString(`en-${dashboardData ? dashboardData.isoCode : "US"}`, {
@@ -49,7 +78,7 @@ const Header = ({ toggleSidebar }) => {
           <span className="material-symbols-outlined dark-mode-icon block! dark:hidden!">dark_mode</span>
         </button>
         <DropdownMenu>
-          <DropdownMenuTrigger className="bg-purple-bg  px-2.25 py-2 tracking-[0.5px] text-[13px]! leading-[1.62]! text-theme-purple! rounded-lg font-bold!">NP</DropdownMenuTrigger>
+          <DropdownMenuTrigger className={`bg-purple-bg ${userDetail?.last_name ? "px-2.25 tracking-[0.5px]" : "px-3.25 tracking-[1.7px]"}  py-2 text-[13px]! leading-[1.62]! text-theme-purple! rounded-lg font-bold!`}>{initials}</DropdownMenuTrigger>
           <DropdownMenuContent className={`${toggleSidebar ? "mt-3.5" : "mt-1.75"}`}>
             <DropdownMenuGroup>
               <DropdownMenuLabel>My Account</DropdownMenuLabel>

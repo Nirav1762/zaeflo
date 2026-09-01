@@ -42,6 +42,18 @@ class Users(Base):
         nullable=False
     )
     
+    user_theme: Mapped[str] = mapped_column(
+        String(4),
+        nullable=True
+    )
+    
 class userSignIn(BaseModel):
     email: EmailStr
     password: str
+    
+class UpdateUser(BaseModel):
+   first_name: str | None = None
+   last_name: str | None = None
+   email: EmailStr | None = None
+   password: str | None = None
+   user_theme: str | None = None
