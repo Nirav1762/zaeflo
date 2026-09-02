@@ -24,6 +24,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
   const [newLead, setNewLead] = useState(null);
   const [showRevenueModal, setShowRevenueModal] = useState(false);
   const [leadRevenue, setLeadRevenue] = useState("");
+  const [isSmallHeight, setIsSmallHeight] = useState(() => window.innerHeight < 736);
 
   const [isDuplicatePhone, setIsDuplicatePhone] = useState(false);
   const [isDuplicateEmail, setIsDuplicateEmail] = useState(false);
@@ -345,10 +346,17 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
     }
   }, [isDuplicateEmail, isDuplicatePhone, deleteSelectedLead, viewLead, toggleAddLead, showRevenueModal]);
 
+  window.addEventListener("resize", () => {
+    if (window.innerHeight < 736) {
+      setIsSmallHeight(true);
+    } else {
+      setIsSmallHeight(false);
+    }
+  });
   return (
     <div>
       {deleteSelectedLead[1] == true && (
-        <div className="fixed h-screen w-screen top-0 left-0 bg-primary/20 dark:bg-primary/5 backdrop-blur-xs z-999 px-5">
+        <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
           <div className="w-full h-full flex justify-center items-center">
             <div className="bg-component-bg max-w-100 border border-component-border rounded-xl overflow-hidden">
               <div className="py-4 px-3 border-b border-component-border">
@@ -368,7 +376,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
         </div>
       )}
       {(isDuplicateEmail || isDuplicatePhone) && !blockSave && (
-        <div className="fixed h-screen w-screen top-0 left-0 bg-primary/20 dark:bg-primary/5 backdrop-blur-xs z-999 px-5  ">
+        <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5  ">
           <div className="w-full h-full flex justify-center items-center">
             <div className="bg-component-bg relative w-full max-w-130 border border-component-border rounded-xl overflow-hidden">
               <div className="py-4 px-3 border-b border-component-border">
@@ -412,9 +420,9 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
         </div>
       )}
       {viewLead && (
-        <div className="fixed h-screen w-screen top-0 left-0 bg-primary/20 dark:bg-primary/5 backdrop-blur-xs z-999 px-5">
-          <div className="w-full h-full flex justify-center items-center">
-            <div className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden">
+        <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
+          <div className={`w-full h-full py-10 flex justify-center ${isSmallHeight ? "items-starte" : "items-center"}`}>
+            <div className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden overflow-y-auto">
               <div className="p-4 border-b border-component-border">
                 {foundLead.isRepeatBuyer && (
                   <div className="relative pl-6 mb-5 flex items-center">
@@ -422,7 +430,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     <span className="material-symbols-outlined text-[17px]! text-[#DA954B] absolute top-1/2 -translate-y-1/2 font-bold! left-0">crown</span>
                   </div>
                 )}
-                <form className="grid grid-cols-2 gap-x-3 gap-y-4">
+                <form className="grid grid-cols-2 gap-x-3 gap-y-4 max-sm:grid-cols-1">
                   <div>
                     <div className="relative">
                       <label htmlFor="firstName" className="block text-primary font-bold mb-1 text-[14px]">
@@ -493,7 +501,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                   </div>
 
                   {(isDuplicateEmail || isDuplicatePhone) && (
-                    <p className="text-[13px] col-span-2 flex items-center gap-x-1 leading-none text-theme-red">
+                    <p className="text-[13px] col-span-2 flex items-center gap-x-1 leading-none text-theme-red max-sm:col-span-1">
                       <span className="material-symbols-outlined text-[12px]! mt-px">info</span>
                       {isDuplicateEmail && !isDuplicatePhone && <span className="text-wrap mt-0.5"> Another lead with same name and email already exists.</span>}
                       {!isDuplicateEmail && isDuplicatePhone && <span className="text-wrap mt-0.5"> Another lead with same name and phone number already exists.</span>}
@@ -501,7 +509,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     </p>
                   )}
 
-                  <div className="col-span-2 relative">
+                  <div className="col-span-2 relative max-sm:col-span-1">
                     <label htmlFor="companyName" className="block text-primary font-bold mb-1 text-[14px]">
                       Company Name
                     </label>
@@ -563,7 +571,15 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                       </ComboboxContent>
                     </Combobox>
                   </div>
-                  <div className={`${foundLead.repeated_on ? "" : "col-span-2"}`}>
+                  {foundLead.totalRevenue && (
+                    <div className="col-span-2 max-sm:col-span-1">
+                      <label htmlFor="totalRevenue" className="block text-primary font-bold mb-1 text-[14px]">
+                        Lead LTV
+                      </label>
+                      <input type="text" readOnly id="totalRevenue" className={`cursor-not-allowed bg-input-bg w-full border border-component-border p-2 text-primary rounded-md outline-none text-[14px]!`} value={formatRevenue(foundLead.totalRevenue, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} />
+                    </div>
+                  )}
+                  <div className={`${foundLead.repeated_on ? "" : "col-span-2 max-sm:col-span-1"}`}>
                     <label htmlFor="creationDate" className="block text-primary font-bold mb-1 text-[14px]">
                       First Seen
                     </label>
@@ -621,11 +637,11 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
         </div>
       )}
       {toggleAddLead && (
-        <div className="fixed h-screen w-screen top-0 left-0 bg-primary/20 dark:bg-primary/5 backdrop-blur-xs z-999 px-5">
-          <div className="w-full h-full flex justify-center items-center">
-            <div className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden">
+        <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
+          <div className={`w-full h-full py-10 flex justify-center ${isSmallHeight ? "items-starte" : "items-center"}`}>
+            <div className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden overflow-y-auto">
               <div className="p-4 border-b border-component-border">
-                <form className="grid grid-cols-2 gap-x-3 gap-y-4">
+                <form className="grid grid-cols-2 gap-x-3 gap-y-4 max-sm:grid-cols-1">
                   <div>
                     <div className="relative">
                       <label htmlFor="firstName" className="block text-primary font-bold mb-1 text-[14px]">
@@ -692,7 +708,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                   </div>
 
                   {(isDuplicateEmail || isDuplicatePhone) && (
-                    <p className="text-[13px] col-span-2 flex items-center gap-x-1 leading-none text-theme-red">
+                    <p className="text-[13px] col-span-2 flex items-center gap-x-1 leading-none text-theme-red max-sm:col-span-1">
                       <span className="material-symbols-outlined text-[12px]! mt-px">info</span>
                       {isDuplicateEmail && !isDuplicatePhone && <span className="text-wrap mt-0.5"> Another lead with same name and email already exists.</span>}
                       {!isDuplicateEmail && isDuplicatePhone && <span className="text-wrap mt-0.5"> Another lead with same name and phone number already exists.</span>}
@@ -700,7 +716,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     </p>
                   )}
 
-                  <div className="col-span-2 relative">
+                  <div className="col-span-2 relative max-sm:col-span-1">
                     <label htmlFor="companyName" className="block text-primary font-bold mb-1 text-[14px]">
                       Company Name
                     </label>
@@ -784,7 +800,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
         </div>
       )}
       {showRevenueModal && (
-        <div className="fixed h-screen w-screen top-0 left-0 bg-primary/20 dark:bg-primary/5 backdrop-blur-xs z-999 px-5">
+        <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
           <div className="w-full h-full flex justify-center items-center">
             <div className="bg-input-bg w-full max-w-130 border border-component-border rounded-xl overflow-hidden">
               <div className="py-4 px-3 border-b border-component-border">
@@ -793,7 +809,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                   <label htmlFor="revenue" className="block text-primary font-bold mb-1 text-[14px]">
                     Deal Size
                   </label>
-                  <input type="number" id="revenue" className="bg-input-bg w-full border border-component-border p-2 focus:border-violet-bg outline-none text-primary rounded-md pr-8 " value={leadRevenue} placeholder={formatRevenue(10000, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} onChange={(e) => setLeadRevenue(e.target.value)} />
+                  <input type="number" id="revenue" className="bg-input-bg w-full border border-component-border p-2 focus:border-violet-bg outline-none text-primary rounded-md pr-8" placeholder="$ XX, XXX" value={leadRevenue} onChange={(e) => setLeadRevenue(e.target.value)} />
                   <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary!">edit</span>
                 </div>
               </div>
@@ -820,7 +836,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
         </div>
       )}
 
-      <Table className="min-w-205">
+      <Table className="min-w-273">
         <TableHeader>
           <TableRow>
             <TableHead colSpan={7} className="py-3.5 px-5 hover:bg-component-bg">
@@ -830,7 +846,16 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                   <p className="text-xs text-secondary">Newest entries in your pipeline</p>
                 </div>
 
-                <button onClick={() => setToggleAddLead(true)} className="py-1.75 px-3 bg-violet-bg text-white rounded-lg font-medium flex items-center gap-x-1">
+                <button
+                  onClick={() => {
+                    if (editableRow) {
+                      setEditableRow();
+                      setEditedLead(null);
+                    }
+                    setToggleAddLead(true);
+                  }}
+                  className="py-1.75 px-3 bg-violet-bg text-white rounded-lg font-medium flex items-center gap-x-1"
+                >
                   <span className="material-symbols-outlined text-[13px]! mb-0.5">person_add</span>
                   <span className="text-[11px] leading-none">Add Lead</span>
                 </button>
@@ -994,6 +1019,10 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                             <DropdownMenuItem
                               onClick={() => {
                                 setTimeout(() => {
+                                  if (editableRow) {
+                                    setEditableRow();
+                                    setEditedLead(null);
+                                  }
                                   handleViewLead(lead);
                                 }, 0);
                               }}
@@ -1005,6 +1034,10 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                             <DropdownMenuItem
                               onClick={() => {
                                 setTimeout(() => {
+                                  if (editableRow) {
+                                    setEditableRow();
+                                    setEditedLead(null);
+                                  }
                                   setdeleteSelectedLead([lead.lead_id, true]);
                                 }, 0);
                               }}

@@ -19,7 +19,8 @@ async function checkAuth() {
 export const router = createBrowserRouter([
   {
     path: "/",
-    loader: () => redirect("/sign-in"),
+    HydrateFallback: () => <div></div>,
+    loader: () => redirect(localStorage.getItem("accessToken") ? "/dashboard" : "/sign-in"),
   },
   {
     element: <AuthLayout />,

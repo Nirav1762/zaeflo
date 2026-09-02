@@ -19,3 +19,7 @@ body {
   outline: none;
   -webkit-user-select: none;
 }
+
+body.mobile-sidebar-open {
+  overflow: hidden !important;
+}

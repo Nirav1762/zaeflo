@@ -5,24 +5,50 @@ import Sidebar from "../components/Sidebar";
 import Header from "../components/Header";
 
 const Layout = () => {
-  const [toggleSidebar, setToggleSidebar] = useState(true);
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 720);
+  const [sideBarOpen, setSideBarOpen] = useState(() => window.innerWidth > 720);
 
   useEffect(() => {
-    if (window.innerWidth < 1200) {
-      setToggleSidebar(false);
+    if (sideBarOpen && isMobile) {
+      document.body.classList.add("mobile-sidebar-open");
+    } else {
+      document.body.classList.remove("mobile-sidebar-open");
     }
-  }, []);
+
+    return () => {
+      document.body.classList.remove("mobile-sidebar-open");
+    };
+  }, [sideBarOpen, isMobile]);
+
+  window.addEventListener("resize", () => {
+    if (window.innerWidth < 720) {
+      setIsMobile(true);
+      if (sideBarOpen) {
+        setSideBarOpen(false);
+      }
+    } else {
+      setIsMobile(false);
+    }
+  });
+
+  window.addEventListener("click", () => {
+    if (window.innerWidth < 720) {
+      setSideBarOpen(false);
+    }
+  });
   return (
     <main>
       <div className="flex relative">
-        <nav className={`sticky top-0 overflow-x-hidden border-r border-component-border h-screen transition-all shrink-0 duration-300 ease-in-out ${toggleSidebar ? "w-55" : "w-14.5"}`}>
-          <Sidebar setToggleSidebar={setToggleSidebar} toggleSidebar={toggleSidebar} />
+        <nav className={`${isMobile ? "fixed" : "sticky"} z-1 top-0 overflow-x-clip border-r border-component-border h-screen shrink-0 transition-all duration-300 ease-in-out"} ${sideBarOpen && !isMobile ? "w-55" : "w-14.5"}`}>
+          <Sidebar setSideBarOpen={setSideBarOpen} sideBarOpen={sideBarOpen} isMobile={isMobile} />
         </nav>
-        <div className="grow relative">
-          <header className="sticky top-0 bg-header-bg z-999">
-            <Header toggleSidebar={toggleSidebar} />
+        <div className={`grow relative min-w-0 ${isMobile ? "max-w-[calc(100vw-58px)] ml-14.5" : ""}`}>
+          <header className={`${isMobile ? "fixed w-[calc(100vw-58px)]" : "sticky"} top-0 bg-header-bg z-999`}>
+            <Header sideBarOpen={sideBarOpen} isMobile={isMobile} />
           </header>
-          <Outlet />
+          <div className={isMobile ? "mt-14.5" : ""}>
+            <Outlet />
+          </div>
         </div>
       </div>
     </main>
