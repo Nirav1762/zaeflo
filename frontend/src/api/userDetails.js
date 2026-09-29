@@ -41,7 +41,7 @@ export async function fetchUser() {
 export async function updateUser(payload) {
   const token = localStorage.getItem("accessToken");
   if (!token) {
-    return false;
+    throw new Error("Not authenticated");
   }
   const response = await fetch("http://127.0.0.1:8000/api/user/update-user/", { method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
   const data = await response.json();

@@ -23,3 +23,41 @@ body {
 body.mobile-sidebar-open {
   overflow: hidden !important;
 }
+
+div > :has(.dashboard-error) {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.toast-bottom-to-top-enter {
+  animation: toastBottomToTop 0.3s ease-out;
+}
+
+.toast-bottom-to-top-exit {
+  animation: toastTopToBottom 0.2s ease-in;
+}
+
+@keyframes toastBottomToTop {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes toastTopToBottom {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  to {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}

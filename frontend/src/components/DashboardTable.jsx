@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { toast } from "react-toastify";
 import * as React from "react";
 import { Button } from "@/components/shadcn/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/shadcn/dropdown-menu";
@@ -11,6 +12,7 @@ import { addLead, addRevenue, deleteLead, fetchLead, updateLead } from "@/api/le
 
 import { fetchUser } from "@/api/userDetails";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
+import CustomToast from "./CustomToast";
 
 export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, dashboardData }) {
   const { data: userDetail } = useQuery({ queryKey: ["userDetails"], queryFn: fetchUser });
@@ -131,7 +133,6 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
       }
       await updateLead(editedLead.lead_id, payload);
 
-      // If original lead is not closed and lead edited to closed, show revenue modal
       if (originalLead.lead_status_id != 3 && editedLead.lead_status_id == 3) {
         if (viewLead) {
           setViewLead(false);
@@ -139,16 +140,20 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
         setFoundLead(editedLead.lead_id);
         setShowRevenueModal(true);
       }
+
       await queryClient.invalidateQueries({
         queryKey: ["recentLeads"],
       });
       await queryClient.invalidateQueries({
         queryKey: ["dashboardData"],
       });
+
       setEditableRow();
       setEditedLead(null);
       setIsDuplicatePhone(false);
       setIsDuplicateEmail(false);
+
+      toast(<CustomToast type={"success"} title="Lead Updated" message="Lead information updated successfully." />);
     } catch (error) {
       if (error.status === 409) {
         if (error.detail === "duplicate_email") {
@@ -177,6 +182,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
 
         return;
       }
+      toast(<CustomToast type={"failed"} title="Update Failed" message="Lead information could not be updated. Please try again." />);
     }
   }
 
@@ -208,9 +214,10 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
       }
       await queryClient.invalidateQueries({ queryKey: ["recentLeads"] });
       await queryClient.invalidateQueries({ queryKey: ["dashboardData"] });
+      toast(<CustomToast type={"success"} title="Lead Added" message="Lead was added successfully." />);
     } catch (error) {
       if (error.status !== 409 || !["duplicate_email", "duplicate_phone", "duplicate_email_and_phone"].includes(error.detail)) {
-        return;
+        toast(<CustomToast type={"failed"} title="Add Failed" message="Lead could not be added. Please try again." />);
       } else {
         let params = {
           lead_id: null,
@@ -231,6 +238,10 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
         }
 
         const lead = await fetchLead(params);
+        if (!lead) {
+          toast(<CustomToast type={"failed"} title="Add Failed" message="Lead could not be added. Please try again." />);
+          return;
+        }
         const now = new Date();
         let updatePayload = { ...payload, last_name: payload.last_name ?? lead?.last_name, email: payload.email ?? lead?.email, phone: payload.phone ?? lead?.phone, company_name: payload.company_name ?? lead?.company_name };
 
@@ -254,6 +265,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
         setToggleAddLead(false);
         await queryClient.invalidateQueries({ queryKey: ["recentLeads"] });
         await queryClient.invalidateQueries({ queryKey: ["dashboardData"] });
+        toast(<CustomToast type={"success"} title="Lead Added" message="Lead was added successfully." />);
 
         // If lead set to closed, show revenue adding modal
         if (lead.lead_status_id != 3 && payload.lead_status_id == 3) {
@@ -269,13 +281,19 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
       lead_id: foundLead,
       amount: leadRevenue.trim() == "" ? null : leadRevenue.trim(),
     };
+
     try {
       await addRevenue(payload);
+
+      await queryClient.invalidateQueries({ queryKey: ["recentLeads"] });
+      await queryClient.invalidateQueries({ queryKey: ["dashboardData"] });
+
+      if (leadRevenue.trim() !== "") {
+        toast(<CustomToast type={"success"} title="Revenue Added" message="Revenue was added successfully." />);
+      }
     } catch (error) {
-      return;
+      toast(<CustomToast type={"failed"} title="Add failed" message="Revenue could not be added. Please try again." />);
     }
-    await queryClient.invalidateQueries({ queryKey: ["recentLeads"] });
-    await queryClient.invalidateQueries({ queryKey: ["dashboardData"] });
   }
 
   async function handledeleteSelectedLead(leadId) {
@@ -287,8 +305,9 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
       await queryClient.invalidateQueries({
         queryKey: ["dashboardData"],
       });
+      toast(<CustomToast type={"success"} title="Lead Deleted" message="Lead was deleted successfully." />);
     } catch (error) {
-      return;
+      toast(<CustomToast type={"failed"} title="Delete Failed" message="Lead could not be deleted. Please try again." />);
     }
   }
 
@@ -353,6 +372,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
       setIsSmallHeight(false);
     }
   });
+
   return (
     <div>
       {deleteSelectedLead[1] == true && (
@@ -874,203 +894,211 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
           </TableRow>
         </TableHeader>
         <TableBody>
-          {leads.length > 0 ? (
-            leads.map(
-              (lead, index) =>
-                index < 10 && (
-                  <TableRow key={lead.lead_id} className={`${editableRow == lead.lead_id ? "bg-hover-bg/50 dark:bg-hover-bg/12" : ""}`}>
-                    <TableCell className="text-secondary text-[11px] px-5 py-4">L-{lead.lead_number}</TableCell>
-                    <TableCell className="px-5 py-4">
-                      {editableRow == lead.lead_id ? (
-                        <div>
-                          <div className="flex gap-x-1.5 mb-1.5">
+          {leads ? (
+            leads.length > 0 ? (
+              leads.map(
+                (lead, index) =>
+                  index < 10 && (
+                    <TableRow key={lead.lead_id} className={`${editableRow == lead.lead_id ? "bg-hover-bg/50 dark:bg-hover-bg/12" : ""}`}>
+                      <TableCell className="text-secondary text-[11px] px-5 py-4">L-{lead.lead_number}</TableCell>
+                      <TableCell className="px-5 py-4">
+                        {editableRow == lead.lead_id ? (
+                          <div>
+                            <div className="flex gap-x-1.5 mb-1.5">
+                              <div className="relative w-fit">
+                                <label htmlFor="firstName" className="hidden"></label>
+                                {<input type="text" id="firstName" className={`bg-input-bg border border-component-border p-2 ${editedLead && !isDuplicateEmail && !isDuplicatePhone && editedLead?.first_name?.trim() != "" ? "focus:border-violet-bg" : ""} text-primary rounded-md ${editedLead.first_name?.trim() == "" ? "outline-theme-red outline-1" : "outline-none"} text-[13px]!`} size={lead.first_name.length + 5} placeholder={lead.first_name} value={editedLead.first_name ? editedLead.first_name : ""} onChange={(e) => setEditedLead({ ...editedLead, first_name: e.target.value })} />}
+                                {editedLead && <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-[12px]! text-secondary!">edit</span>}
+                              </div>
+
+                              <div className="relative w-fit">
+                                <label htmlFor="lastName" className="hidden"></label>
+                                {<input type="text" id="lastName" className={`bg-input-bg border border-component-border p-2 ${editedLead ? "focus:border-violet-bg" : ""} text-primary outline-none rounded-md text-[13px]!`} size={lead.last_name ? lead.last_name.length + 5 : 10} placeholder={lead.last_name ? lead.last_name : "Doe"} value={editedLead.last_name ? editedLead.last_name : ""} onChange={(e) => setEditedLead({ ...editedLead, last_name: e.target.value })} />}
+                                {editedLead && <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-[12px]! text-secondary!">edit</span>}
+                              </div>
+                            </div>
+                            {editedLead.first_name.trim() == "" && (
+                              <p className="text-[10px] flex items-center gap-x-1 leading-none text-theme-red my-2">
+                                <span className="material-symbols-outlined text-[12px]! mb-0.5">info</span>First name is required
+                              </p>
+                            )}
                             <div className="relative w-fit">
-                              <label htmlFor="firstName" className="hidden"></label>
-                              {<input type="text" id="firstName" className={`bg-input-bg border border-component-border p-2 ${editedLead && !isDuplicateEmail && !isDuplicatePhone && editedLead?.first_name?.trim() != "" ? "focus:border-violet-bg" : ""} text-primary rounded-md ${editedLead.first_name?.trim() == "" ? "outline-theme-red outline-1" : "outline-none"} text-[13px]!`} size={lead.first_name.length + 5} placeholder={lead.first_name} value={editedLead.first_name ? editedLead.first_name : ""} onChange={(e) => setEditedLead({ ...editedLead, first_name: e.target.value })} />}
+                              <label htmlFor="email" className="hidden"></label>
+                              <input type="email" id="email" className={`bg-input-bg border border-component-border p-2 ${editedLead && !isDuplicateEmail && (editedLead?.phone?.trim() != "" || editedLead?.email.trim() != "") ? "focus:border-violet-bg" : ""} text-primary block mb-1.5 ${editedLead.email?.trim() == "" && editedLead.phone?.trim() == "" ? "outline-theme-red outline-1" : "outline-none"} rounded-md text-[13px]!`} size={lead.email ? lead.email.length + 5 : 30} placeholder={lead.email ? lead.email : "johndoe@gmail.com"} value={editedLead.email ? editedLead.email : ""} onChange={(e) => setEditedLead({ ...editedLead, email: e.target.value })} />
                               {editedLead && <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-[12px]! text-secondary!">edit</span>}
                             </div>
-
                             <div className="relative w-fit">
-                              <label htmlFor="lastName" className="hidden"></label>
-                              {<input type="text" id="lastName" className={`bg-input-bg border border-component-border p-2 ${editedLead ? "focus:border-violet-bg" : ""} text-primary outline-none rounded-md text-[13px]!`} size={lead.last_name ? lead.last_name.length + 5 : 10} placeholder={lead.last_name ? lead.last_name : "Doe"} value={editedLead.last_name ? editedLead.last_name : ""} onChange={(e) => setEditedLead({ ...editedLead, last_name: e.target.value })} />}
+                              <label htmlFor="phone" className="hidden"></label>
+
+                              <input type="tel" id="phone" className={`bg-input-bg border border-component-border p-2 ${editedLead && !isDuplicatePhone && (editedLead?.phone?.trim() != "" || editedLead?.email?.trim() != "") ? "focus:border-violet-bg" : ""} text-primary block ${editedLead.email?.trim() == "" && editedLead.phone?.trim() == "" ? "outline-theme-red outline-1" : "outline-none"} rounded-md text-[12px]!`} size={lead.phone ? lead.phone.length + 5 : 20} placeholder={lead.phone ? lead.phone : "8279261028"} value={editedLead.phone ? editedLead.phone : ""} onChange={(e) => setEditedLead({ ...editedLead, phone: e.target.value })} />
                               {editedLead && <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-[12px]! text-secondary!">edit</span>}
                             </div>
+                            {!editedLead.email?.trim() && !editedLead.phone?.trim() && (
+                              <p className="text-[10px] flex items-center gap-x-1 leading-none text-theme-red mt-2">
+                                <span className="material-symbols-outlined text-[12px]! mb-0.5">info</span>
+                                Email or phone number is required
+                              </p>
+                            )}
                           </div>
-                          {editedLead.first_name.trim() == "" && (
-                            <p className="text-[10px] flex items-center gap-x-1 leading-none text-theme-red my-2">
-                              <span className="material-symbols-outlined text-[12px]! mb-0.5">info</span>First name is required
+                        ) : (
+                          <div>
+                            <p className="text-[13px] font-medium text-primary">
+                              {lead.first_name && lead.first_name} {lead.last_name && lead.last_name}
                             </p>
-                          )}
+                            <p className="text-[11px] text-secondary">{lead.email && lead.email.toLowerCase()}</p>
+                            <p className="text-[10px] text-secondary">{lead.phone && lead.phone}</p>
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-[13px] px-5 py-4 text-secondary">
+                        {editableRow == lead.lead_id ? (
                           <div className="relative w-fit">
-                            <label htmlFor="email" className="hidden"></label>
-                            <input type="email" id="email" className={`bg-input-bg border border-component-border p-2 ${editedLead && !isDuplicateEmail && (editedLead?.phone?.trim() != "" || editedLead?.email.trim() != "") ? "focus:border-violet-bg" : ""} text-primary block mb-1.5 ${editedLead.email?.trim() == "" && editedLead.phone?.trim() == "" ? "outline-theme-red outline-1" : "outline-none"} rounded-md text-[13px]!`} size={lead.email ? lead.email.length + 5 : 30} placeholder={lead.email ? lead.email : "johndoe@gmail.com"} value={editedLead.email ? editedLead.email : ""} onChange={(e) => setEditedLead({ ...editedLead, email: e.target.value })} />
+                            <label htmlFor="companyName" className="hidden"></label>
+                            <input type="text" id="companyName" className={`bg-input-bg border border-component-border p-2 ${editedLead ? "focus:border-violet-bg" : ""} text-primary rounded-md outline-none text-[13px]!`} size={lead.company_name ? lead.company_name.length + 5 : 30} value={editedLead.company_name} placeholder={lead.company_name ? lead.company_name : userDetail?.company} onChange={(e) => setEditedLead({ ...editedLead, company_name: e.target.value })} />
                             {editedLead && <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-[12px]! text-secondary!">edit</span>}
                           </div>
-                          <div className="relative w-fit">
-                            <label htmlFor="phone" className="hidden"></label>
-
-                            <input type="tel" id="phone" className={`bg-input-bg border border-component-border p-2 ${editedLead && !isDuplicatePhone && (editedLead?.phone?.trim() != "" || editedLead?.email?.trim() != "") ? "focus:border-violet-bg" : ""} text-primary block ${editedLead.email?.trim() == "" && editedLead.phone?.trim() == "" ? "outline-theme-red outline-1" : "outline-none"} rounded-md text-[12px]!`} size={lead.phone ? lead.phone.length + 5 : 20} placeholder={lead.phone ? lead.phone : "8279261028"} value={editedLead.phone ? editedLead.phone : ""} onChange={(e) => setEditedLead({ ...editedLead, phone: e.target.value })} />
-                            {editedLead && <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-[12px]! text-secondary!">edit</span>}
+                        ) : (
+                          lead.company_name && lead.company_name
+                        )}
+                      </TableCell>
+                      <TableCell className="font-medium px-5 py-4">
+                        {lead.lead_id == editableRow ? (
+                          <Combobox autoHighlight items={leadSources} value={editedLead ? editedLead.lead_source_id : lead.lead_source_id} onValueChange={(value) => setEditedLead({ ...editedLead, lead_source_id: value })}>
+                            <ComboboxChips ref={sourceAnchor}>
+                              <ComboboxValue>
+                                <React.Fragment>
+                                  <div className={`py-1.5 px-2 w-fit ${badgeColors[leadSources.find((source) => source.lead_source_id == editedLead.lead_source_id)?.source_name].bg} rounded-md font-medium flex items-center gap-x-1`}>
+                                    <span className={`text-[11px] ${badgeColors[leadSources.find((source) => source.lead_source_id === editedLead.lead_source_id)?.source_name].text} leading-none`}>{leadSources.find((source) => source.lead_source_id === editedLead.lead_source_id)?.source_name}</span>
+                                  </div>
+                                  <ComboboxChipsInput hidden />
+                                </React.Fragment>
+                              </ComboboxValue>
+                              <span className="material-symbols-outlined font-medium! text-[22px]! text-secondary">keyboard_arrow_down</span>
+                            </ComboboxChips>
+                            <ComboboxContent anchor={sourceAnchor}>
+                              <ComboboxList>
+                                {leadSources.map((source) => (
+                                  <ComboboxItem key={source.lead_source_id} value={source.lead_source_id}>
+                                    {source.source_name}
+                                  </ComboboxItem>
+                                ))}
+                              </ComboboxList>
+                            </ComboboxContent>
+                          </Combobox>
+                        ) : (
+                          <div className={`py-1.5 px-2 ${badgeColors[leadSources.find((source) => source.lead_source_id === lead.lead_source_id)?.source_name].bg} w-fit rounded-md font-medium flex items-center gap-x-1`}>
+                            <span className={`text-[11px] ${badgeColors[leadSources.find((source) => source.lead_source_id === lead.lead_source_id)?.source_name].text} leading-none`}>{leadSources.find((source) => source.lead_source_id === lead.lead_source_id)?.source_name}</span>
                           </div>
-                          {!editedLead.email?.trim() && !editedLead.phone?.trim() && (
-                            <p className="text-[10px] flex items-center gap-x-1 leading-none text-theme-red mt-2">
-                              <span className="material-symbols-outlined text-[12px]! mb-0.5">info</span>
-                              Email or phone number is required
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        <div>
-                          <p className="text-[13px] font-medium text-primary">
-                            {lead.first_name && lead.first_name} {lead.last_name && lead.last_name}
-                          </p>
-                          <p className="text-[11px] text-secondary">{lead.email && lead.email.toLowerCase()}</p>
-                          <p className="text-[10px] text-secondary">{lead.phone && lead.phone}</p>
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-[13px] px-5 py-4 text-secondary">
-                      {editableRow == lead.lead_id ? (
-                        <div className="relative w-fit">
-                          <label htmlFor="companyName" className="hidden"></label>
-                          <input type="text" id="companyName" className={`bg-input-bg border border-component-border p-2 ${editedLead ? "focus:border-violet-bg" : ""} text-primary rounded-md outline-none text-[13px]!`} size={lead.company_name ? lead.company_name.length + 5 : 30} value={editedLead.company_name} placeholder={lead.company_name ? lead.company_name : userDetail?.company} onChange={(e) => setEditedLead({ ...editedLead, company_name: e.target.value })} />
-                          {editedLead && <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-[12px]! text-secondary!">edit</span>}
-                        </div>
-                      ) : (
-                        lead.company_name && lead.company_name
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium px-5 py-4">
-                      {lead.lead_id == editableRow ? (
-                        <Combobox autoHighlight items={leadSources} value={editedLead ? editedLead.lead_source_id : lead.lead_source_id} onValueChange={(value) => setEditedLead({ ...editedLead, lead_source_id: value })}>
-                          <ComboboxChips ref={sourceAnchor}>
-                            <ComboboxValue>
-                              <React.Fragment>
-                                <div className={`py-1.5 px-2 w-fit ${badgeColors[leadSources.find((source) => source.lead_source_id == editedLead.lead_source_id)?.source_name].bg} rounded-md font-medium flex items-center gap-x-1`}>
-                                  <span className={`text-[11px] ${badgeColors[leadSources.find((source) => source.lead_source_id === editedLead.lead_source_id)?.source_name].text} leading-none`}>{leadSources.find((source) => source.lead_source_id === editedLead.lead_source_id)?.source_name}</span>
-                                </div>
-                                <ComboboxChipsInput hidden />
-                              </React.Fragment>
-                            </ComboboxValue>
-                            <span className="material-symbols-outlined font-medium! text-[22px]! text-secondary">keyboard_arrow_down</span>
-                          </ComboboxChips>
-                          <ComboboxContent anchor={sourceAnchor}>
-                            <ComboboxList>
-                              {leadSources.map((source) => (
-                                <ComboboxItem key={source.lead_source_id} value={source.lead_source_id}>
-                                  {source.source_name}
-                                </ComboboxItem>
-                              ))}
-                            </ComboboxList>
-                          </ComboboxContent>
-                        </Combobox>
-                      ) : (
-                        <div className={`py-1.5 px-2 ${badgeColors[leadSources.find((source) => source.lead_source_id === lead.lead_source_id)?.source_name].bg} w-fit rounded-md font-medium flex items-center gap-x-1`}>
-                          <span className={`text-[11px] ${badgeColors[leadSources.find((source) => source.lead_source_id === lead.lead_source_id)?.source_name].text} leading-none`}>{leadSources.find((source) => source.lead_source_id === lead.lead_source_id)?.source_name}</span>
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium px-5 py-4">
-                      {lead.lead_id == editableRow ? (
-                        <Combobox autoHighlight items={leadStatuses} value={editedLead ? editedLead.lead_status_id : lead.lead_status_id} onValueChange={(value) => setEditedLead({ ...editedLead, lead_status_id: value })}>
-                          <ComboboxChips ref={statusAnchor}>
-                            <ComboboxValue>
-                              <React.Fragment>
-                                <div className={`py-1.5 px-2 w-fit ${badgeColors[leadStatuses.find((status) => status.lead_status_id == editedLead.lead_status_id)?.status_type].bg} rounded-md font-medium flex items-center gap-x-1`}>
-                                  <span className={`text-[11px] ${badgeColors[leadStatuses.find((status) => status.lead_status_id === editedLead.lead_status_id)?.status_type].text} leading-none`}>{leadStatuses.find((status) => status.lead_status_id === editedLead.lead_status_id)?.status_type}</span>
-                                </div>
-                                <ComboboxChipsInput hidden />
-                              </React.Fragment>
-                            </ComboboxValue>
-                            <span className="material-symbols-outlined font-medium! text-[22px]! text-secondary">keyboard_arrow_down</span>
-                          </ComboboxChips>
-                          <ComboboxContent anchor={statusAnchor}>
-                            <ComboboxList className="cursor-pointer">
-                              {leadStatuses.map((status) => (
-                                <ComboboxItem key={status.lead_status_id} value={status.lead_status_id}>
-                                  {status.status_type}
-                                </ComboboxItem>
-                              ))}
-                            </ComboboxList>
-                          </ComboboxContent>
-                        </Combobox>
-                      ) : (
-                        <div className={`py-1.5 px-2 ${badgeColors[leadStatuses.find((status) => status.lead_status_id === lead.lead_status_id)?.status_type].bg} w-fit rounded-md font-medium flex items-center gap-x-1`}>
-                          <span className={`text-[11px] ${badgeColors[leadStatuses.find((status) => status.lead_status_id === lead.lead_status_id)?.status_type].text} leading-none`}>{leadStatuses.find((status) => status.lead_status_id === lead.lead_status_id)?.status_type}</span>
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-[12px] px-5 text-secondary">{timeAgo(lead.repeated_on && new Date(lead.repeated_on) > new Date(lead.created_at) ? lead.repeated_on : lead.created_at)}</TableCell>
-                    <TableCell className="text-right px-5 py-4">
-                      {editableRow != lead.lead_id ? (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={
-                              <Button variant="action" size="icon" className="size-8">
-                                <span className="material-symbols-outlined text-[14px]! text-button-dot-color">more_horiz</span>
-                                <span className="sr-only">Open menu</span>
-                              </Button>
-                            }
-                          />
-                          <DropdownMenuContent align="end" className="hover:cursor-pointer">
-                            <DropdownMenuItem onClick={() => (setEditableRow(lead.lead_id), setEditedLead({ ...lead }))} className="hover:cursor-pointer">
-                              Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
+                        )}
+                      </TableCell>
+                      <TableCell className="font-medium px-5 py-4">
+                        {lead.lead_id == editableRow ? (
+                          <Combobox autoHighlight items={leadStatuses} value={editedLead ? editedLead.lead_status_id : lead.lead_status_id} onValueChange={(value) => setEditedLead({ ...editedLead, lead_status_id: value })}>
+                            <ComboboxChips ref={statusAnchor}>
+                              <ComboboxValue>
+                                <React.Fragment>
+                                  <div className={`py-1.5 px-2 w-fit ${badgeColors[leadStatuses.find((status) => status.lead_status_id == editedLead.lead_status_id)?.status_type].bg} rounded-md font-medium flex items-center gap-x-1`}>
+                                    <span className={`text-[11px] ${badgeColors[leadStatuses.find((status) => status.lead_status_id === editedLead.lead_status_id)?.status_type].text} leading-none`}>{leadStatuses.find((status) => status.lead_status_id === editedLead.lead_status_id)?.status_type}</span>
+                                  </div>
+                                  <ComboboxChipsInput hidden />
+                                </React.Fragment>
+                              </ComboboxValue>
+                              <span className="material-symbols-outlined font-medium! text-[22px]! text-secondary">keyboard_arrow_down</span>
+                            </ComboboxChips>
+                            <ComboboxContent anchor={statusAnchor}>
+                              <ComboboxList className="cursor-pointer">
+                                {leadStatuses.map((status) => (
+                                  <ComboboxItem key={status.lead_status_id} value={status.lead_status_id}>
+                                    {status.status_type}
+                                  </ComboboxItem>
+                                ))}
+                              </ComboboxList>
+                            </ComboboxContent>
+                          </Combobox>
+                        ) : (
+                          <div className={`py-1.5 px-2 ${badgeColors[leadStatuses.find((status) => status.lead_status_id === lead.lead_status_id)?.status_type].bg} w-fit rounded-md font-medium flex items-center gap-x-1`}>
+                            <span className={`text-[11px] ${badgeColors[leadStatuses.find((status) => status.lead_status_id === lead.lead_status_id)?.status_type].text} leading-none`}>{leadStatuses.find((status) => status.lead_status_id === lead.lead_status_id)?.status_type}</span>
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-[12px] px-5 text-secondary">{timeAgo(lead.repeated_on && new Date(lead.repeated_on) > new Date(lead.created_at) ? lead.repeated_on : lead.created_at)}</TableCell>
+                      <TableCell className="text-right px-5 py-4">
+                        {editableRow != lead.lead_id ? (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button variant="action" size="icon" className="size-8">
+                                  <span className="material-symbols-outlined text-[14px]! text-button-dot-color">more_horiz</span>
+                                  <span className="sr-only">Open menu</span>
+                                </Button>
+                              }
+                            />
+                            <DropdownMenuContent align="end" className="hover:cursor-pointer">
+                              <DropdownMenuItem onClick={() => (setEditableRow(lead.lead_id), setEditedLead({ ...lead }))} className="hover:cursor-pointer">
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  setTimeout(() => {
+                                    if (editableRow) {
+                                      setEditableRow();
+                                      setEditedLead(null);
+                                    }
+                                    handleViewLead(lead);
+                                  }, 0);
+                                }}
+                                className="hover:cursor-pointer"
+                              >
+                                View
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  setTimeout(() => {
+                                    if (editableRow) {
+                                      setEditableRow();
+                                      setEditedLead(null);
+                                    }
+                                    setdeleteSelectedLead([lead.lead_id, true]);
+                                  }, 0);
+                                }}
+                                className="hover:cursor-pointer"
+                                variant="destructive"
+                              >
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        ) : (
+                          <div className="flex items-center gap-x-2 w-full justify-end">
+                            <button disabled={!allowSave(editedLead)} onClick={() => handleSaveEdit()} className="py-1 px-2 font-medium text-theme-green text-[13px]! bg-green-bg rounded-md disabled:cursor-not-allowed!">
+                              Save
+                            </button>
+                            <button
                               onClick={() => {
-                                setTimeout(() => {
-                                  if (editableRow) {
-                                    setEditableRow();
-                                    setEditedLead(null);
-                                  }
-                                  handleViewLead(lead);
-                                }, 0);
+                                setEditableRow(), setIsDuplicateEmail(false), setIsDuplicatePhone(false), setEditedLead(null);
                               }}
-                              className="hover:cursor-pointer"
+                              className="py-1 px-2 font-medium text-theme-red text-[13px]! bg-red-bg rounded-md"
                             >
-                              View
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => {
-                                setTimeout(() => {
-                                  if (editableRow) {
-                                    setEditableRow();
-                                    setEditedLead(null);
-                                  }
-                                  setdeleteSelectedLead([lead.lead_id, true]);
-                                }, 0);
-                              }}
-                              className="hover:cursor-pointer"
-                              variant="destructive"
-                            >
-                              Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      ) : (
-                        <div className="flex items-center gap-x-2 w-full justify-end">
-                          <button disabled={!allowSave(editedLead)} onClick={() => handleSaveEdit()} className="py-1 px-2 font-medium text-theme-green text-[13px]! bg-green-bg rounded-md disabled:cursor-not-allowed!">
-                            Save
-                          </button>
-                          <button
-                            onClick={() => {
-                              setEditableRow(), setIsDuplicateEmail(false), setIsDuplicatePhone(false), setEditedLead(null);
-                            }}
-                            className="py-1 px-2 font-medium text-theme-red text-[13px]! bg-red-bg rounded-md"
-                          >
-                            Discard
-                          </button>
-                        </div>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                )
+                              Discard
+                            </button>
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+              )
+            ) : (
+              <TableRow>
+                <TableCell colSpan={7} className="px-5 py-4 text-center font-medium text-secondary">
+                  No New Leads
+                </TableCell>
+              </TableRow>
             )
           ) : (
             <TableRow>
-              <TableCell colSpan={7} className="px-5 py-4 text-center font-medium text-primary">
-                No New Leads
+              <TableCell colSpan={7} className="px-5 py-4 text-center font-medium text-secondary">
+                Error loading leads
               </TableCell>
             </TableRow>
           )}
@@ -1079,8 +1107,8 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
           <TableRow>
             <TableCell colSpan={7} className="py-2.5 px-5">
               <div className="flex items-center justify-between gap-x-5">
-                <p className="text-[11px] text-secondary leading-normal">{`Showing ${leads.length > 0 ? (leads.length < 10 ? leads.length : "10") : "0"} of ${leads.length > 0 ? totalLeads : "0"} leads`}</p>
-                <Link to={"/leads"} className="flex items-center gap-x-1">
+                {leads && <p className="text-[11px] text-secondary leading-normal">{`Showing ${leads.length > 0 ? (leads.length < 10 ? leads.length : "10") : "0"} of ${leads.length > 0 ? totalLeads : "0"} leads`}</p>}
+                <Link to={"/leads"} className="flex items-center gap-x-1 ml-auto">
                   <span className="text-violet-bg font-bold text-[12px]">View All Leads</span>
                   <span className="material-symbols-outlined font-bold! text-violet-bg text-[12px]!">arrow_outward</span>
                 </Link>

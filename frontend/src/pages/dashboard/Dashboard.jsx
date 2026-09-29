@@ -11,10 +11,18 @@ const Dashboard = () => {
   const { data: recentLeads = [] } = useQuery({ queryKey: ["recentLeads"], queryFn: fetchRecentLeads });
   const { data: leadSources = [] } = useQuery({ queryKey: ["leadSources"], queryFn: fetchLeadSources });
   const { data: leadStatuses = [] } = useQuery({ queryKey: ["leadStatuses"], queryFn: fetchLeadStatuses });
-  const { data: dashboardData } = useQuery({ queryKey: ["dashboardData"], queryFn: fetchDashboardData });
+  const { data: dashboardData, isLoading: dashboardLoading, isError: dashboardError } = useQuery({ queryKey: ["dashboardData"], queryFn: fetchDashboardData });
 
-  if (!dashboardData) {
+  if (dashboardLoading) {
     return <div className="h-108"></div>;
+  }
+
+  if (dashboardError) {
+    return (
+      <div className="dashboard-error flex h-full my-auto items-center justify-center">
+        <p className="text-secondary text-sm">Failed to load dashboard data. Please try again.</p>
+      </div>
+    );
   }
 
   const formatYearlyRevenue = (amount, locale, currency) =>
@@ -62,7 +70,7 @@ const Dashboard = () => {
         <DataCard badgeVisibility={`${dashboardData.monthlyLeadsGrowth != 0 ? "" : "hidden"} ${dashboardData.monthlyLeadsGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.monthlyLeadsGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.monthlyLeadsGrowth < 0 ? "text-theme-red" : ""}`} cardThemeBg={"bg-orange-bg"} cardThemeText={"text-theme-orange"} cardIcon={"person_add"} cardArrow={"arrow_outward"} cardTrendData={`${dashboardData.monthlyLeadsGrowth < 0 ? "-" : "+"}${dashboardData.monthlyLeadsGrowth}% ${window.innerWidth < 720 ? "MoM" : "vs last month"}`} cardTitle={"New Leads"} cardMainData={dashboardData.monthlyLeads} cardYearlyData={`${dashboardData.yearlyLeads} unique lead${dashboardData.yearlyLeads > 1 || dashboardData.yearlyLeads == 0 ? "s" : ""} found this year`} />
         <DataCard badgeVisibility={`${dashboardData.monthlyLeadsClosedGrowth != 0 ? "" : "hidden"} ${dashboardData.monthlyLeadsClosedGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "text-theme-red" : ""}`} cardThemeBg={"bg-purple-bg"} cardThemeText={"text-theme-purple"} cardIcon={"trip"} cardArrow={"arrow_outward"} cardTrendData={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "-" : "+"}${dashboardData.monthlyLeadsClosedGrowth}% ${window.innerWidth < 720 ? "MoM" : "vs last month"}`} cardTitle={"New Leads Closed"} cardMainData={dashboardData.monthlyClosedLeads} cardYearlyData={`${dashboardData.yearlyClosedLeads} unique lead${dashboardData.yearlyClosedLeads > 1 || dashboardData.yearlyClosedLeads == 0 ? "s" : ""} closed this year`} />
         {dashboardData.yearlyRepeatedLeadsClosed > 0 && (
-          <div className="col-span-4 max-xl:col-span-2 max-sm:col-span-1 grid gap-4 grid-cols-2 max-sm:grid-cols-1">
+          <div className="grid gap-4 grid-cols-2 col-span-4 max-xl:col-span-2 max-md:grid-cols-1 max-md:col-span-1">
             <DataCard badgeVisibility={`hidden`} arrowType={``} dataType={``} cardThemeBg={"bg-orange-bg"} cardThemeText={"text-theme-orange"} cardIcon={"autorenew"} cardArrow={""} cardTrendData={``} cardTitle={"Annual Repeat Revenue"} cardMainData={formatMonthlyRevenue(dashboardData.yearlyRepeatedRevenue, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} cardYearlyData={yearlyRecurringRevenuePercentage() != 0 ? `${yearlyRecurringRevenuePercentage()}% of your revenue this year came from repeat buyers alone` : ""} />
             <DataCard badgeVisibility={`hidden`} arrowType={``} dataType={``} cardThemeBg={"bg-green-bg"} cardThemeText={"text-theme-green"} cardIcon={"sentiment_very_satisfied"} cardArrow={""} cardTrendData={``} cardTitle={"Annual Repeat Buyers"} cardMainData={dashboardData.yearlyRepeatedLeadsClosed} cardYearlyData={yearlyRepeatBuyersPercentage() != 0 ? `${yearlyRepeatBuyersPercentage()}% of your customers this year were repeat buyers` : ""} />
           </div>

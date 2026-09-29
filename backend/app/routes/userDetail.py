@@ -69,6 +69,9 @@ def updateUser(user: UpdateUser ,currentUser = Depends(authenticateUser), db: Se
     
     updatedUserData = db.execute(update(Users).where(Users.user_id == userId, Users.workspace_id == workspaceId).values(**user.model_dump(exclude_unset=True)).returning(Users))
     updatedUser = updatedUserData.scalar_one()
+    if updatedUser is None:
+        raise HTTPException(status_code=404, detail="User not found")
+
     db.commit()
 
     return updatedUser

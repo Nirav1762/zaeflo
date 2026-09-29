@@ -54,7 +54,7 @@ const Sidebar = ({ sideBarOpen, setSideBarOpen, isMobile }) => {
 
         {isMobile && (
           <>
-            <div onClick={(e) => e.stopPropagation()} className={`fixed top-14.5 flex flex-col justify-between left-0 bg-sidebar-bg ${sideBarOpen ? "w-80" : "w-14.5"} h-[calc(100dvh-57px)] z-999`}>
+            <div onClick={(e) => e.stopPropagation()} className={`fixed overflow-y-auto top-14.5 flex flex-col justify-between left-0 bg-sidebar-bg ${sideBarOpen ? "w-80" : "w-14.5"} h-[calc(100dvh-57px)] z-999`}>
               <div className="px-2.5 py-4 relative">
                 <nav>
                   <ul>

@@ -36,3 +36,9 @@ class Deals(Base):
         nullable=False,
         default=True
     )
+    
+    workspace_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("workspaces.workspace_id"),
+        nullable=False
+    )

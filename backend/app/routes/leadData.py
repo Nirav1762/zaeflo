@@ -43,14 +43,14 @@ def updateLead(lead: UpdateLead, lead_id: int, currentUser = Depends(authenticat
         )
 
         if leadWorkspaceId != workspaceId:
-            raise HTTPException(status_code=404, detail="Lead not found")
+            raise HTTPException(status_code=404, detail="Update Failed")
         
         prevLeadStatus = db.scalar(select(Leads.lead_status_id).where(Leads.lead_id == lead_id, Leads.workspace_id == workspaceId))
         currentLeadStatus = lead.lead_status_id
         hasActiveDeal = db.scalar(select(Leads.active_deal_id).where(Leads.lead_id == lead_id, Leads.workspace_id == workspaceId)) 
                 
         if(hasActiveDeal is None and prevLeadStatus != currentLeadStatus and currentLeadStatus == 3): 
-            result = db.execute(insert(Deals).values(lead_id = lead_id).returning(Deals.deal_id)) 
+            result = db.execute(insert(Deals).values(lead_id = lead_id, workspace_id = workspaceId).returning(Deals.deal_id)) 
             dealId = result.scalar_one() 
             db.execute(update(Leads).where(Leads.lead_id == lead_id).values(active_deal_id = dealId)) 
         
@@ -61,7 +61,7 @@ def updateLead(lead: UpdateLead, lead_id: int, currentUser = Depends(authenticat
         if(hasActiveDeal is not None and prevLeadStatus != currentLeadStatus and currentLeadStatus not in (3,4)): 
             db.execute(update(Leads).where(Leads.lead_id == lead_id).values(active_deal_id = None)) 
                 
-        db.execute(update(Leads).where(Leads.lead_id == lead_id).values(**lead.model_dump(exclude_unset=True)))
+        db.execute(update(Leads).where(Leads.lead_id == lead_id, Leads.workspace_id == workspaceId).values(**lead.model_dump(exclude_unset=True)))
         db.commit()
 
     except IntegrityError as error:
@@ -81,34 +81,55 @@ def updateLead(lead: UpdateLead, lead_id: int, currentUser = Depends(authenticat
         raise HTTPException(status_code=409, detail="duplicate_lead")
 
 @router.delete("/delete/{lead_id}")
-def deleteLead(lead_id: int, db: Session = Depends(fetchDatabase)):
-    db.execute(update(Leads).values(active_deal_id = None))
-    db.execute(delete(Deals).where(Deals.lead_id == lead_id))
-    db.execute(delete(Leads).where(Leads.lead_id == lead_id))
+def deleteLead(lead_id: int, currentUser = Depends(authenticateUser), db: Session = Depends(fetchDatabase)):
+    workspaceId = currentUser["workspace_id"]
+    db.execute(delete(Deals).where(Deals.lead_id == lead_id, Deals.workspace_id == workspaceId))
+    result = db.execute(
+        delete(Leads).where(
+            Leads.lead_id == lead_id,
+            Leads.workspace_id == workspaceId
+        )
+    )
+
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Delete failed")
+
     db.commit()
     
 
     
 @router.get("/find")
-def findLead(first_name: str, lead_id: int | None = None, email: str | None = None, phone: str | None = None, db: Session = Depends(fetchDatabase)):
+def findLead(first_name: str, lead_id: int | None = None, email: str | None = None, phone: str | None = None, currentUser = Depends(authenticateUser), db: Session = Depends(fetchDatabase)):
+    workspaceId = currentUser["workspace_id"]
     if(lead_id is not None):
-        lead = db.scalar(select(Leads).where(Leads.lead_id == lead_id))
-        isRepeatBuyer = db.scalar(select(func.count(Deals.deal_id)).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), Deals.is_valid.is_(True))) >= 2 or db.scalar(select(Deals.lead_id).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), func.abs(func.extract("epoch", Leads.created_at - Leads.repeated_on)) <= 10, Deals.is_valid.is_(True))) is not None
-        lead = {**lead.__dict__, "isRepeatBuyer": isRepeatBuyer}
+        lead = db.scalar(select(Leads).where(Leads.workspace_id == workspaceId, Leads.lead_id == lead_id))
+        if lead is None:
+            raise HTTPException(status_code=404, detail="Lead not found")
+        isRepeatBuyer = db.scalar(select(func.count(Deals.deal_id)).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.workspace_id == workspaceId, Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), Deals.is_valid.is_(True))) >= 2 or db.scalar(select(Deals.lead_id).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), func.abs(func.extract("epoch", Leads.created_at - Leads.repeated_on)) <= 10, Deals.is_valid.is_(True))) is not None
+        totalRevenue = db.scalar(select(func.sum(Deals.amount)).where(Deals.workspace_id == workspaceId, Deals.lead_id == lead.lead_id, Deals.is_valid.is_(True)))
+        lead = {**lead.__dict__, "isRepeatBuyer": isRepeatBuyer, "totalRevenue" : totalRevenue}
     else:
         if(email and phone):
-            lead = db.scalar(select(Leads).where(func.lower(Leads.first_name) == func.lower(first_name), func.lower(Leads.email) == func.lower(email), Leads.phone == phone))
-            isRepeatBuyer = db.scalar(select(func.count(Deals.deal_id)).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), Deals.is_valid.is_(True))) >= 2 or db.scalar(select(Deals.lead_id).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), func.abs(func.extract("epoch", Leads.created_at - Leads.repeated_on)) <= 10, Deals.is_valid.is_(True))) is not None
-            lead = {**lead.__dict__, "isRepeatBuyer": isRepeatBuyer}
-            lead = {**lead.__dict__, "isRepeatBuyer": isRepeatBuyer}
+            lead = db.scalar(select(Leads).where(Leads.workspace_id == workspaceId, func.lower(Leads.first_name) == func.lower(first_name), func.lower(Leads.email) == func.lower(email), Leads.phone == phone))
+            if lead is None:
+                raise HTTPException(status_code=404, detail="Lead not found")
+            isRepeatBuyer = db.scalar(select(func.count(Deals.deal_id)).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.workspace_id == workspaceId, Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), Deals.is_valid.is_(True))) >= 2 or db.scalar(select(Deals.lead_id).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), func.abs(func.extract("epoch", Leads.created_at - Leads.repeated_on)) <= 10, Deals.is_valid.is_(True))) is not None
+            totalRevenue = db.scalar(select(func.sum(Deals.amount)).where(Deals.workspace_id == workspaceId, Deals.lead_id == lead.lead_id, Deals.is_valid.is_(True)))
+            lead = {**lead.__dict__, "isRepeatBuyer": isRepeatBuyer, "totalRevenue" : totalRevenue}
         elif(not email and phone):
-            lead = db.scalar(select(Leads).where(func.lower(Leads.first_name) == func.lower(first_name), Leads.phone == phone))
-            isRepeatBuyer = db.scalar(select(func.count(Deals.deal_id)).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), Deals.is_valid.is_(True))) >= 2 or db.scalar(select(Deals.lead_id).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), func.abs(func.extract("epoch", Leads.created_at - Leads.repeated_on)) <= 10, Deals.is_valid.is_(True))) is not None
-            lead = {**lead.__dict__, "isRepeatBuyer": isRepeatBuyer}
+            lead = db.scalar(select(Leads).where(Leads.workspace_id == workspaceId, func.lower(Leads.first_name) == func.lower(first_name), Leads.phone == phone))
+            if lead is None:
+                raise HTTPException(status_code=404, detail="Lead not found")
+            isRepeatBuyer = db.scalar(select(func.count(Deals.deal_id)).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.workspace_id == workspaceId, Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), Deals.is_valid.is_(True))) >= 2 or db.scalar(select(Deals.lead_id).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), func.abs(func.extract("epoch", Leads.created_at - Leads.repeated_on)) <= 10, Deals.is_valid.is_(True))) is not None
+            totalRevenue = db.scalar(select(func.sum(Deals.amount)).where(Deals.workspace_id == workspaceId, Deals.lead_id == lead.lead_id, Deals.is_valid.is_(True)))
+            lead = {**lead.__dict__, "isRepeatBuyer": isRepeatBuyer, "totalRevenue" : totalRevenue}
         elif(email and not phone):
-            lead = db.scalar(select(Leads).where(func.lower(Leads.first_name) == func.lower(first_name), func.lower(Leads.email) == func.lower(email)))
-            isRepeatBuyer = db.scalar(select(func.count(Deals.deal_id)).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), Deals.is_valid.is_(True))) >= 2 or db.scalar(select(Deals.lead_id).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), func.abs(func.extract("epoch", Leads.created_at - Leads.repeated_on)) <= 10, Deals.is_valid.is_(True))) is not None
-            lead = {**lead.__dict__, "isRepeatBuyer": isRepeatBuyer}
+            lead = db.scalar(select(Leads).where(Leads.workspace_id == workspaceId, func.lower(Leads.first_name) == func.lower(first_name),func.lower(Leads.email) == func.lower(email)))
+            if lead is None:
+                raise HTTPException(status_code=404, detail="Lead not found")
+            isRepeatBuyer = db.scalar(select(func.count(Deals.deal_id)).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.workspace_id == workspaceId, Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), Deals.is_valid.is_(True))) >= 2 or db.scalar(select(Deals.lead_id).join(Leads, Deals.lead_id == Leads.lead_id).where(Leads.lead_id == lead.lead_id, Leads.repeated_on.is_not(None), func.abs(func.extract("epoch", Leads.created_at - Leads.repeated_on)) <= 10, Deals.is_valid.is_(True))) is not None
+            totalRevenue = db.scalar(select(func.sum(Deals.amount)).where(Deals.workspace_id == workspaceId, Deals.lead_id == lead.lead_id, Deals.is_valid.is_(True)))
+            lead = {**lead.__dict__, "isRepeatBuyer": isRepeatBuyer, "totalRevenue" : totalRevenue}
     return lead
 
 @router.post("/add")
@@ -120,7 +141,7 @@ def addLead(lead: AddLead, currentUser = Depends(authenticateUser), db: Session 
         leadId = resultLeadId.scalar_one()
         
         if(lead.lead_status_id == 3):
-            resultDealId = db.execute(insert(Deals).values(lead_id = leadId).returning(Deals.deal_id))
+            resultDealId = db.execute(insert(Deals).values(lead_id=leadId, workspace_id=currentUser["workspace_id"]))
             dealId = resultDealId.scalar_one()
             db.execute(update(Leads).where(Leads.lead_id == leadId).values(active_deal_id = dealId))
             
@@ -153,6 +174,10 @@ def addLead(lead: AddLead, currentUser = Depends(authenticateUser), db: Session 
         )
 
 @router.post("/revenue")
-def addRevenue(lead: AddRevenue | None = None, db: Session = Depends(fetchDatabase)):
-    db.execute(update(Deals).where(Deals.deal_id == Leads.active_deal_id, Deals.lead_id == lead.lead_id).values(amount = lead.amount))
+def addRevenue(lead: AddRevenue | None = None, currentUser = Depends(authenticateUser), db: Session = Depends(fetchDatabase)):
+    workspaceId = currentUser["workspace_id"]
+    result = db.execute(
+        update(Deals).where(Deals.deal_id == Leads.active_deal_id, Deals.lead_id == lead.lead_id, Deals.workspace_id == workspaceId, Leads.workspace_id == workspaceId).values(amount=lead.amount))
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Add revenue failed")
     db.commit()

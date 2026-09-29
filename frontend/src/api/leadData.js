@@ -36,10 +36,10 @@ export async function updateLead(leadId, payload) {
   const response = await fetch(`http://127.0.0.1:8000/api/leads/update/${leadId}`, { method: "PATCH", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
   const data = await response.json();
   if (!response.ok) {
-    throw {
-      status: response.status,
-      detail: data.detail,
-    };
+    const error = new Error(data.detail || "Something went wrong");
+    error.status = response.status;
+    error.detail = data.detail;
+    throw error;
   }
 
   return data;
@@ -48,11 +48,16 @@ export async function updateLead(leadId, payload) {
 export async function deleteLead(leadId) {
   const token = localStorage.getItem("accessToken");
   const response = await fetch(`http://127.0.0.1:8000/api/leads/delete/${leadId}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+  const data = await response.json();
+
   if (!response.ok) {
-    throw new Error("Failed to delete lead");
+    const error = new Error(data.detail || "Something went wrong");
+    error.status = response.status;
+    error.detail = data.detail;
+    throw error;
   }
 
-  return response.json();
+  return data;
 }
 
 export async function fetchLead(params) {
@@ -73,7 +78,7 @@ export async function fetchLead(params) {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error("Something went wrong on the server");
+    throw new Error(`HTTP error! Status: ${response.status}`);
   }
 
   return data;
@@ -96,8 +101,14 @@ export async function addLead(payload) {
 export async function addRevenue(payload) {
   const token = localStorage.getItem("accessToken");
   const response = await fetch("http://127.0.0.1:8000/api/leads/revenue", { method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
+  const data = await response.json();
+
   if (!response.ok) {
-    console.log("api messed up");
+    const error = new Error(data.detail || "Something went wrong");
+    error.status = response.status;
+    error.detail = data.detail;
+    throw error;
   }
-  return response.json();
+
+  return data;
 }

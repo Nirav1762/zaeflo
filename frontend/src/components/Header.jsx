@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchDashboardData } from "@/api/dashboardData";
 import { fetchUser, updateUser } from "@/api/userDetails";
 
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/shadcn/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/shadcn/dropdown-menu";
 
 const Header = ({ sideBarOpen, isMobile }) => {
   const matches = useMatches();
@@ -66,7 +66,7 @@ const Header = ({ sideBarOpen, isMobile }) => {
   const currentDate = `${date} — FY ${year}-${String(year + 1).slice(-2)} Q${dashboardData ? currentQuarter : ""}`;
 
   return (
-    <div className={`flex items-center justify-between w-full ${!isMobile ? "transition-all duration-350 ease-in-out" : ""} ${sideBarOpen && !isMobile ? "py-4" : "py-2.25"}  px-5 relative`}>
+    <div className={`flex items-center justify-between w-full ${!isMobile ? "transition-all duration-350 ease-in-out" : ""} ${dashboardData ? (sideBarOpen && !isMobile ? "py-4" : "py-2.25") : sideBarOpen && !isMobile ? "py-[17.5px]" : "py-2.5"} px-5 relative`}>
       <div>
         <h2 className="text-[18px] font-bold text-primary leading-none mb-1.5">{title}</h2>
         {dashboardData && <p className={`text-secondary text-[12px] leading-none mb-0.75 ${sideBarOpen ? "mb-1" : "mb-0.75"}`}>{currentDate}</p>}
@@ -93,39 +93,29 @@ const Header = ({ sideBarOpen, isMobile }) => {
               {isMobile && <DropdownMenuItem className="cursor-pointer">Notifications</DropdownMenuItem>}
               <DropdownMenuItem className="cursor-pointer">Team</DropdownMenuItem>
               {isMobile && (
-                <DropdownMenuItem onClick={(e) => e.stopPropogation()} className="cursor-pointer bg-transparent!">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger className="cursor-pointer w-full">
-                      <div className="flex w-full justify-between items-center">
-                        <span>Theme</span>
-                        <span className="material-symbols-outlined text-secondary! text-[12px]! rotate-90">arrow_forward_ios</span>
-                      </div>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="mr-1.5 mt-2">
-                      <DropdownMenuGroup>
-                        <DropdownMenuLabel>Theme</DropdownMenuLabel>
-                        <DropdownMenuItem
-                          onClick={() => {
-                            document.documentElement.classList.add("dark");
-                            updateUserTheme("dark");
-                          }}
-                          className="cursor-pointer"
-                        >
-                          Dark
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => {
-                            document.documentElement.classList.remove("dark");
-                            updateUserTheme(null);
-                          }}
-                          className="cursor-pointer"
-                        >
-                          Light
-                        </DropdownMenuItem>
-                      </DropdownMenuGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </DropdownMenuItem>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>Theme</DropdownMenuSubTrigger>
+
+                  <DropdownMenuSubContent className="bg-component-bg! border-component-border!">
+                    <DropdownMenuItem
+                      onClick={() => {
+                        document.documentElement.classList.add("dark");
+                        updateUserTheme("dark");
+                      }}
+                    >
+                      Dark
+                    </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                      onClick={() => {
+                        document.documentElement.classList.remove("dark");
+                        updateUserTheme(null);
+                      }}
+                    >
+                      Light
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
               )}
               <DropdownMenuItem className="cursor-pointer">Settings</DropdownMenuItem>
             </DropdownMenuGroup>
