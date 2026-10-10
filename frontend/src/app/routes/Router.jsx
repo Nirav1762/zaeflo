@@ -5,6 +5,7 @@ import Layout from "../../layout/Layout";
 import AuthLayout from "../../layout/AuthLayout";
 import Signin from "../../pages/auth/Signin";
 import { verifyUser } from "@/api/userDetails";
+import Leads from "@/pages/leads/Leads";
 
 async function checkAuth() {
   const valid = await verifyUser();
@@ -31,6 +32,9 @@ export const router = createBrowserRouter([
     element: <Layout />,
     loader: checkAuth,
     HydrateFallback: () => <div></div>,
-    children: [{ path: "/dashboard", element: <Dashboard />, handle: { title: "Dashboard" } }],
+    children: [
+      { path: "/dashboard", element: <Dashboard />, handle: { title: "Dashboard" } },
+      { path: "/leads", element: <Leads />, handle: { title: "Leads" } },
+    ],
   },
 ]);

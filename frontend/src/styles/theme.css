@@ -28,6 +28,7 @@
 
   /* Hover */
   --theme-hover-bg: #bababa2a;
+  --theme-table-hover-bg: #bababa2a;
 
   /* Button */
   --theme-button-bg: #1e3a8a0f;
@@ -67,6 +68,9 @@
   --theme-orange: #f59e0b;
   --theme-purple: #8b5cf6;
   --theme-red: #ef4444;
+
+  /* Hover */
+  --theme-table-hover-bg: #59595910;
 
   /* Button */
   --theme-button-bg: #94a3b814;

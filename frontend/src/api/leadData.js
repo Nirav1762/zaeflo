@@ -9,6 +9,17 @@ export async function fetchRecentLeads() {
   return response.json();
 }
 
+export async function fetchAllLeads() {
+  const token = localStorage.getItem("accessToken");
+  const response = await fetch("http://127.0.0.1:8000/api/leads/allLeads", { headers: { Authorization: `Bearer ${token}` } });
+
+  if (!response.ok) {
+    throw new Error(`HTTP error! Status: ${response.status}`);
+  }
+
+  return response.json();
+}
+
 export async function fetchLeadStatuses() {
   const token = localStorage.getItem("accessToken");
   const response = await fetch("http://127.0.0.1:8000/api/leads/status/", { headers: { Authorization: `Bearer ${token}` } });

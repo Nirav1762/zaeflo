@@ -11,15 +11,6 @@ body {
   color: var(--theme-orange);
 }
 
-.recharts-wrapper,
-.recharts-wrapper *,
-.recharts-surface,
-.recharts-surface * {
-  user-select: none;
-  outline: none;
-  -webkit-user-select: none;
-}
-
 body.mobile-sidebar-open {
   overflow: hidden !important;
 }
@@ -30,6 +21,138 @@ div > :has(.dashboard-error) {
   flex-grow: 1;
 }
 
+/* ------------------------------------------- */
+/* AG GRID CSS */
+/* AG CELL */
+.ag-cell-focus {
+  border: 1px solid var(--theme-violet-bg) !important;
+  border-right: 1px solid var(--theme-violet-bg) !important;
+}
+
+.ag-cell {
+  border-right: 1px solid var(--theme-component-border);
+}
+
+.ag-cell-focus[col-id="ag-grid-SelectionColumn"],
+.ag-cell[col-id="ag-Grid-SelectionColumn"],
+.ag-cell-focus[col-id="rowNumber"],
+.ag-cell[col-id="rowNumber"],
+.ag-cell-focus[col-id="leadId"],
+.ag-cell[col-id="leadId"],
+.ag-cell-focus[col-id="source"],
+.ag-cell[col-id="source"],
+.ag-cell-focus[col-id="status"],
+.ag-cell[col-id="status"],
+.ag-cell-focus[col-id="ltv"],
+.ag-cell[col-id="ltv"] {
+  border: none !important;
+  border-right: 1px solid var(--theme-component-border) !important;
+}
+
+.ag-cell[col-id="rowNumber"] {
+  text-align: center;
+}
+
+.ag-cell-data-changed {
+  background-color: color-mix(in srgb, var(--theme-violet-bg) 20%, transparent) !important;
+}
+
+.dark.ag-cell-data-changed {
+  background-color: color-mix(in srgb, var(--theme-violet-bg) 50%, transparent) !important;
+}
+
+/* AG Header Cell */
+.ag-header-cell {
+  border-right: 1px solid var(--theme-component-border) !important;
+}
+
+.ag-header-cell[col-id="rowNumber"] .ag-sort-indicator-icon {
+  padding-left: 3px;
+}
+
+.ag-header-cell[col-id="rowNumber"] .ag-sort-indicator-container {
+  width: 16px;
+}
+
+.ag-header-cell[col-id="rowNumber"] .ag-header-cell-label {
+  justify-content: center;
+}
+
+.ag-header-cell[col-id="rowNumber"] {
+  padding-inline: 12px;
+}
+
+.ag-header-cell-resize::after {
+  background-color: var(--theme-violet-bg) !important;
+  width: 2px;
+  margin-left: 1px;
+}
+
+:where(.ag-ltr) .ag-sort-indicator-icon {
+  display: flex;
+  align-items: center;
+  justify-items: center;
+}
+
+.ag-icon-none,
+.ag-icon-asc,
+.ag-icon-desc,
+.ag-icon-none::before,
+.ag-icon-asc::before,
+.ag-icon-desc::before {
+  height: 10px;
+  width: 10px;
+}
+
+/* AG Checkbox */
+.ag-checkbox-input-wrapper:where(:focus-within, :active) {
+  box-shadow: none !important;
+}
+
+.ag-checkbox-input-wrapper:where(.ag-checked) {
+  border-color: var(--theme-violet-bg) !important;
+  background-color: var(--theme-violet-bg) !important;
+  box-shadow: none !important;
+}
+
+.ag-input-field-input {
+  border: none;
+  padding-inline: 15px;
+}
+
+/* AG Filter */
+.ag-filter .ag-input-field-input::placeholder {
+  visibility: hidden;
+}
+
+.ag-picker-field-wrapper {
+  box-shadow: none;
+}
+
+.ag-picker-field-wrapper:where(:focus-within) {
+  box-shadow: none;
+  border: 1px solid var(--theme-component-border);
+}
+
+.ag-filter .ag-input-field-input {
+  border: 1px solid var(--theme-component-border);
+  padding-inline: 30px;
+  box-shadow: none;
+}
+
+/* ------------------------------------------- */
+/* Dashboard Charts Css */
+.recharts-wrapper,
+.recharts-wrapper *,
+.recharts-surface,
+.recharts-surface * {
+  user-select: none;
+  outline: none;
+  -webkit-user-select: none;
+}
+
+/* ------------------------------------------- */
+/* Toast Css */
 .toast-bottom-to-top-enter {
   animation: toastBottomToTop 0.3s ease-out;
 }

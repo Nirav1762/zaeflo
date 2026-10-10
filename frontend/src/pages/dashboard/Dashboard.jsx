@@ -59,7 +59,7 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="py-5 px-6">
+    <div>
       <div className="flex mb-1 pl-1 gap-x-1">
         <p className="text-secondary text-[11px]">*</p>
         <p className="text-secondary text-[11px]"> The data depicted below is monthly and resets at the start of every month</p>
@@ -71,7 +71,7 @@ const Dashboard = () => {
         <DataCard badgeVisibility={`${dashboardData.monthlyLeadsClosedGrowth != 0 ? "" : "hidden"} ${dashboardData.monthlyLeadsClosedGrowth < 0 ? "bg-red-bg" : ""}`} arrowType={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "rotate-90 text-theme-red" : ""}`} dataType={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "text-theme-red" : ""}`} cardThemeBg={"bg-purple-bg"} cardThemeText={"text-theme-purple"} cardIcon={"trip"} cardArrow={"arrow_outward"} cardTrendData={`${dashboardData.monthlyLeadsClosedGrowth < 0 ? "-" : "+"}${dashboardData.monthlyLeadsClosedGrowth}% ${window.innerWidth < 720 ? "MoM" : "vs last month"}`} cardTitle={"New Leads Closed"} cardMainData={dashboardData.monthlyClosedLeads} cardYearlyData={`${dashboardData.yearlyClosedLeads} unique lead${dashboardData.yearlyClosedLeads > 1 || dashboardData.yearlyClosedLeads == 0 ? "s" : ""} closed this year`} />
         {dashboardData.yearlyRepeatedLeadsClosed > 0 && (
           <div className="grid gap-4 grid-cols-2 col-span-4 max-xl:col-span-2 max-md:grid-cols-1 max-md:col-span-1">
-            <DataCard badgeVisibility={`hidden`} arrowType={``} dataType={``} cardThemeBg={"bg-orange-bg"} cardThemeText={"text-theme-orange"} cardIcon={"autorenew"} cardArrow={""} cardTrendData={``} cardTitle={"Annual Repeat Revenue"} cardMainData={formatMonthlyRevenue(dashboardData.yearlyRepeatedRevenue, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} cardYearlyData={yearlyRecurringRevenuePercentage() != 0 ? `${yearlyRecurringRevenuePercentage()}% of your revenue this year came from repeat buyers alone` : ""} />
+            <DataCard badgeVisibility={`hidden`} arrowType={``} dataType={``} cardThemeBg={"bg-orange-bg"} cardThemeText={"text-theme-orange"} cardIcon={"autorenew"} cardArrow={""} cardTrendData={``} cardTitle={"Annual Recurring Revenue"} cardMainData={formatMonthlyRevenue(dashboardData.yearlyRepeatedRevenue, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} cardYearlyData={yearlyRecurringRevenuePercentage() != 0 ? `${yearlyRecurringRevenuePercentage()}% of your revenue this year came from repeat buyers` : ""} />
             <DataCard badgeVisibility={`hidden`} arrowType={``} dataType={``} cardThemeBg={"bg-green-bg"} cardThemeText={"text-theme-green"} cardIcon={"sentiment_very_satisfied"} cardArrow={""} cardTrendData={``} cardTitle={"Annual Repeat Buyers"} cardMainData={dashboardData.yearlyRepeatedLeadsClosed} cardYearlyData={yearlyRepeatBuyersPercentage() != 0 ? `${yearlyRepeatBuyersPercentage()}% of your customers this year were repeat buyers` : ""} />
           </div>
         )}

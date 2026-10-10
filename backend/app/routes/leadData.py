@@ -33,6 +33,12 @@ def getLeads(currentUser = Depends(authenticateUser) ,db: Session = Depends(fetc
     
     return recentLeads
 
+@router.get("/allLeads")
+def getAllLead(currentUser = Depends(authenticateUser), db: Session = Depends(fetchDatabase)):
+    workspaceId = currentUser["workspace_id"]
+    allLeads = db.scalars(select(Leads).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId).order_by(func.greatest(Leads.repeated_on,Leads.created_at).desc(),Leads.lead_id.desc())).all()
+    return allLeads
+
 @router.patch("/update/{lead_id}")
 def updateLead(lead: UpdateLead, lead_id: int, currentUser = Depends(authenticateUser), db: Session = Depends(fetchDatabase)):
     workspaceId = currentUser["workspace_id"]
