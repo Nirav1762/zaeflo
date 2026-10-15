@@ -2,11 +2,14 @@ import React, { useMemo, useRef, useState } from "react";
 import { AgGridReact } from "ag-grid-react";
 import { AllCommunityModule, ModuleRegistry, themeQuartz } from "ag-grid-community";
 
-import { useQuery } from "@tanstack/react-query";
-import { fetchAllLeads, fetchLeadSources, fetchLeadStatuses } from "@/api/leadData";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { fetchAllLeads, fetchLeadSources, fetchLeadStatuses, fetchLead } from "@/api/leadData";
 
+import { toast } from "react-toastify";
+import CustomToast from "@/components/CustomToast";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/shadcn/dropdown-menu";
 import { badgeColors } from "@/data/badgeColor";
+import { updateLead } from "../../api/leadData";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -41,7 +44,13 @@ const Leads = () => {
   const { data: leadStatuses = [] } = useQuery({ queryKey: ["leadStatuses"], queryFn: fetchLeadStatuses });
   const { data: allLeads = [] } = useQuery({ queryKey: ["allLeads"], queryFn: fetchAllLeads });
 
+  const queryClient = useQueryClient();
+
   const [hasSelectedRow, setHasSelectedRow] = useState(false);
+  const [originalRowData, setOriginalRowData] = useState(null);
+  const [isDuplicatePhone, setIsDuplicatePhone] = useState(false);
+  const [isDuplicateEmail, setIsDuplicateEmail] = useState(false);
+
   const gridRef = useRef(null);
 
   const undoRedoCellEditing = true;
@@ -161,6 +170,7 @@ const Leads = () => {
         field: "status",
         headerName: "STATUS",
         cellClass: "cursor-pointer",
+        editable: false,
         sortable: false,
         enableCellChangeFlash: true,
         cellRenderer: (params) => (
@@ -198,6 +208,7 @@ const Leads = () => {
     ],
     [leadSources, leadStatuses]
   );
+
   const rowData = useMemo(() => {
     return allLeads.map((lead, index) => ({
       rowNumber: index + 1,
@@ -213,7 +224,6 @@ const Leads = () => {
     }));
   }, [allLeads]);
 
-  // Export only selected leads
   const handleExportSelected = () => {
     const selectedRows = gridRef.current?.api.getSelectedRows();
 
@@ -226,6 +236,141 @@ const Leads = () => {
       onlySelected: true,
     });
   };
+
+  function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  }
+
+  function isValidPhone(phone) {
+    return /^\+?[1-9]\d{7,14}$/.test(phone.trim());
+  }
+
+  function allowSave(lead) {
+    const leadId = lead.leadId.replace("L-", "");
+    const hasFirstName = lead?.firstName?.trim() ?? "";
+    const email = lead?.email?.trim() ?? "";
+    const phone = lead?.number?.trim() ?? "";
+
+    const hasContact = email !== "" || phone !== "";
+    const validEmail = email === "" || isValidEmail(email);
+    const validPhone = phone === "" || isValidPhone(phone);
+
+    const originalLead = allLeads.find((originalLead) => originalLead.lead_id == leadId);
+    const nameEdited = (lead.firstName ?? "").toLowerCase() !== (originalLead.first_name ?? "").toLowerCase() || (lead.lastName ?? "").toLowerCase() !== (originalLead.last_name ?? "").toLowerCase();
+    const emailEdited = (lead.email ?? "").toLowerCase() !== (originalLead.email ?? "").toLowerCase();
+    const phoneEdited = (lead.number ?? "") !== (originalLead.phone ?? "");
+    const companyEdited = lead.company != allLeads.find((originalLead) => originalLead.lead_id == leadId).company_name;
+    const sourceEdited = lead.source != allLeads.find((originalLead) => originalLead.lead_id == leadId).lead_source_id;
+    const statusEdited = lead.status != allLeads.find((originalLead) => originalLead.lead_id == leadId).lead_status_id;
+    const isEdited = nameEdited || emailEdited || phoneEdited || companyEdited || sourceEdited || statusEdited;
+
+    return hasFirstName && hasContact && validEmail && validPhone && !isDuplicateEmail && !isDuplicatePhone && isEdited;
+  }
+
+  async function handleEdits(params) {
+    const leadData = params.data;
+    const isUndoRedo = ["undo", "redo"].includes(params.source);
+    let original = originalRowData;
+    const currentLeadId = leadData.leadId.replace("L-", "");
+
+    if (original == null || original.lead_id != currentLeadId) {
+      original = allLeads.find((lead) => lead.lead_id == currentLeadId);
+      setOriginalRowData(original);
+    }
+    if (!isUndoRedo && !allowSave(leadData)) {
+      toast(<CustomToast type={"failed"} title="Update Failed" message="Having at least one unique lead identifier value like name and email or phone number necessary." />);
+      try {
+        let payload = {
+          first_name: original.first_name.trim(),
+          last_name: original.last_name?.trim() || null,
+          company_name: original.company_name?.trim() || null,
+          email: original.email?.trim() || null,
+          phone: original.phone?.trim() || null,
+          lead_source_id: Number(original.lead_source_id),
+          lead_status_id: Number(original.lead_status_id),
+        };
+        await updateLead(original.lead_id, payload);
+        params.node.setData({
+          rowNumber: params.data.rowNumber,
+          leadId: params.data.leadId,
+          company: original.company_name,
+          firstName: original.first_name,
+          lastName: original.last_name,
+          email: original.email,
+          number: original.phone,
+          source: original.lead_source_id,
+          status: original.lead_status_id,
+        });
+        return;
+      } catch {
+        return;
+      }
+    }
+    try {
+      const email = leadData.email?.trim() || null;
+      const phone = leadData.number?.trim() || null;
+      const params = {
+        lead_id: leadData.leadId.replace("L-", ""),
+        first_name: leadData.firstName.trim().toLowerCase(),
+      };
+      const originalLead = await fetchLead(params);
+      let payload = {
+        first_name: leadData.firstName.trim(),
+        last_name: leadData.lastName?.trim() || null,
+        company_name: leadData.company?.trim() || null,
+        email,
+        phone,
+        lead_source_id: Number(leadData.source),
+        lead_status_id: Number(leadData.status),
+      };
+      const now = new Date();
+
+      // If original lead is not new and lead is edited to new, overwrite creation date
+      if (originalLead.lead_status_id != 1 && leadData.status == 1) {
+        payload = { ...payload, created_at: now.toISOString() };
+      }
+      // If original lead is not returning or retry and lead edited to returning or retry, add repeating date
+      if ((leadData.status == 6 || leadData.status == 7) && originalLead.lead_status_id != 6 && originalLead.lead_status_id != 7) {
+        payload = { ...payload, repeated_on: now.toISOString() };
+      }
+      await updateLead(leadData.leadId.replace("L-", ""), payload);
+
+      if (originalLead.lead_status_id != 3 && leadData.status == 3) {
+        // setFoundLead(leadData.leadId.replace("L-", ""));
+        // setShowRevenueModal(true);
+        console.log("lead closed");
+      }
+
+      setIsDuplicatePhone(false);
+      setIsDuplicateEmail(false);
+    } catch (error) {
+      if (error.status === 409) {
+        if (error.detail === "duplicate_email") {
+          setIsDuplicateEmail(true);
+          setIsDuplicatePhone(false);
+          params.api.undoCellEditing();
+          toast(<CustomToast type={"failed"} title="Update Failed" message="Lead could not be updated because a user with same name and email already exists." />);
+        }
+
+        if (error.detail === "duplicate_phone") {
+          setIsDuplicatePhone(true);
+          setIsDuplicateEmail(false);
+          params.api.undoCellEditing();
+          toast(<CustomToast type={"failed"} title="Update Failed" message="Lead could not be updated because a user with same name and number already exists." />);
+        }
+
+        if (error.detail === "duplicate_email_and_phone") {
+          setIsDuplicatePhone(true);
+          setIsDuplicateEmail(true);
+          params.api.undoCellEditing();
+          toast(<CustomToast type={"failed"} title="Update Failed" message="Lead could not be updated because a user with same name, email and number already exists." />);
+        }
+
+        return;
+      }
+      toast(<CustomToast type={"failed"} title="Update Failed" message="Lead information could not be updated. Please try again." />);
+    }
+  }
 
   return (
     <div className="w-full h-full flex flex-col gap-3">
@@ -281,6 +426,9 @@ const Leads = () => {
           suppressMoveWhenColumnDragging={suppressMoveWhenColumnDragging}
           suppressDragLeaveHidesColumns={true}
           rowDragManaged={true}
+          onCellValueChanged={(params) => {
+            handleEdits(params);
+          }}
         />
       </div>
     </div>

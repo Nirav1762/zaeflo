@@ -47,12 +47,12 @@ export async function updateLead(leadId, payload) {
   const response = await fetch(`http://127.0.0.1:8000/api/leads/update/${leadId}`, { method: "PATCH", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
   const data = await response.json();
   if (!response.ok) {
-    const error = new Error(data.detail || "Something went wrong");
+    const error = new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail, null, 2));
+
     error.status = response.status;
     error.detail = data.detail;
     throw error;
   }
-
   return data;
 }
 
