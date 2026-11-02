@@ -136,7 +136,6 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
         if (viewLead) {
           setViewLead(false);
         }
-        setFoundLead(editedLead.lead_id);
         setShowRevenueModal(true);
       }
 
@@ -146,8 +145,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
       await queryClient.invalidateQueries({
         queryKey: ["dashboardData"],
       });
-
-      setEditableRow();
+      handleViewLead({ ...editedLead });
       setEditedLead(null);
       setIsDuplicatePhone(false);
       setIsDuplicateEmail(false);
@@ -371,12 +369,48 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
     }
   });
 
+  useEffect(() => {
+    const handleWindowClick = () => {
+      if (deleteSelectedLead[1]) {
+        setdeleteSelectedLead([null, false]);
+      }
+
+      if (viewLead) {
+        setEditedLead(null);
+        setViewLead(false);
+        setIsDuplicateEmail(false);
+        setIsDuplicatePhone(false);
+        setFoundLead(null);
+        setBlockSave(false);
+      }
+
+      if (toggleAddLead) {
+        setIsDuplicateEmail(false);
+        setIsDuplicatePhone(false);
+        setToggleAddLead(false);
+        setNewLead(null);
+      }
+
+      if (showRevenueModal) {
+        setShowRevenueModal(false);
+        setLeadRevenue("");
+        setFoundLead(null);
+      }
+    };
+
+    window.addEventListener("click", handleWindowClick);
+
+    return () => {
+      window.removeEventListener("click", handleWindowClick);
+    };
+  }, [deleteSelectedLead, viewLead, toggleAddLead]);
+
   return (
     <div>
       {deleteSelectedLead[1] == true && (
         <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
           <div className="w-full h-full flex justify-center items-center">
-            <div className="bg-component-bg max-w-100 border border-component-border rounded-xl overflow-hidden">
+            <div onClick={(e) => e.stopPropagation()} className="bg-component-bg max-w-100 border border-component-border rounded-xl overflow-hidden">
               <div className="py-4 px-3 border-b border-component-border">
                 <h3 className="font-bold text-primary text-[16px] mb-1">Are you absolutely sure?</h3>
                 <p className="text-secondary text-[13px]">This action cannot be undone. This will permanently delete the lead from our servers.</p>
@@ -396,7 +430,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
       {viewLead && (
         <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
           <div className={`w-full h-full py-10 flex justify-center ${isSmallHeight ? "items-starte" : "items-center"}`}>
-            <div className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden overflow-y-auto">
+            <div onClick={(e) => e.stopPropagation()} className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden overflow-y-auto">
               <div className="p-4 border-b border-component-border">
                 {foundLead.isRepeatBuyer && (
                   <div className="relative pl-6 mb-5 flex items-center">
@@ -495,12 +529,12 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     <label htmlFor="source" className="block text-primary font-bold mb-1 text-[14px]">
                       Source
                     </label>
-                    <Combobox id="source" readOnly={editedLead ? false : true} autoHighlight items={leadSources} value={editedLead ? editedLead.lead_source_id : foundLead.lead_source_id} onValueChange={(value) => setEditedLead({ ...editedLead, lead_source_id: value })}>
+                    <Combobox id="source" disabled={editedLead ? false : true} autoHighlight items={leadSources} value={editedLead ? editedLead.lead_source_id : foundLead.lead_source_id} onValueChange={(value) => setEditedLead({ ...editedLead, lead_source_id: value })}>
                       <ComboboxChips ref={sourceAnchor}>
                         <ComboboxValue>
                           <React.Fragment>
-                            <div className={`py-1.5 px-2 w-fit ${badgeColors[leadSources.find((source) => source.lead_source_id == (editedLead ? editedLead.lead_source_id : foundLead.lead_source_id))?.source_name].bg} rounded-md font-medium flex items-center gap-x-1`}>
-                              <span className={`text-[11px] ${badgeColors[leadSources.find((source) => source.lead_source_id == (editedLead ? editedLead.lead_source_id : foundLead.lead_source_id))?.source_name].text} leading-none`}>{leadSources.find((source) => source.lead_source_id == (editedLead ? editedLead.lead_source_id : foundLead.lead_source_id))?.source_name}</span>
+                            <div className={`py-1.5 px-2 w-fit ${badgeColors[leadSources.find((source) => source.lead_source_id == (editedLead ? editedLead.lead_source_id : foundLead.lead_source_id))?.source_name]?.bg} rounded-md font-medium flex items-center gap-x-1`}>
+                              <span className={`text-[11px] ${badgeColors[leadSources.find((source) => source.lead_source_id == (editedLead ? editedLead.lead_source_id : foundLead.lead_source_id))?.source_name]?.text} leading-none`}>{leadSources.find((source) => source.lead_source_id == (editedLead ? editedLead.lead_source_id : foundLead.lead_source_id))?.source_name}</span>
                             </div>
                             <ComboboxChipsInput hidden />
                           </React.Fragment>
@@ -522,7 +556,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     <label htmlFor="status" className="block text-primary font-bold mb-1 text-[14px]">
                       Status
                     </label>
-                    <Combobox id="status" readOnly={editedLead ? false : true} value={editedLead ? editedLead.lead_source_id : foundLead.lead_source_id} autoHighlight items={leadStatuses} onValueChange={(value) => setEditedLead({ ...editedLead, lead_status_id: value })}>
+                    <Combobox id="status" disabled={editedLead ? false : true} value={editedLead ? editedLead.lead_source_id : foundLead.lead_source_id} autoHighlight items={leadStatuses} onValueChange={(value) => setEditedLead({ ...editedLead, lead_status_id: value })}>
                       <ComboboxChips ref={statusAnchor}>
                         <ComboboxValue>
                           <React.Fragment>
@@ -573,7 +607,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                 <div className="flex gap-x-2 justify-end">
                   <button
                     onClick={() => {
-                      setViewLead(false), setIsDuplicateEmail(false), setIsDuplicatePhone(false), setFoundLead(null), setBlockSave(false);
+                      setEditedLead(null), setViewLead(false), setIsDuplicateEmail(false), setIsDuplicatePhone(false), setFoundLead(null), setBlockSave(false);
                     }}
                     className="text-primary! absolute top-2 right-2 cursor-pointer"
                   >
@@ -597,7 +631,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     <button
                       disabled={editedLead ? !allowSave(editedLead) : true}
                       onClick={() => {
-                        setFoundLead({ ...editedLead }), handleSaveEdit();
+                        handleSaveEdit();
                       }}
                       className="text-sm! min-w-18 bg-green-bg p-2 text-theme-green font-bold rounded-md cursor-pointer disabled:cursor-not-allowed!"
                     >
@@ -612,8 +646,8 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
       )}
       {toggleAddLead && (
         <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
-          <div className={`w-full h-full py-10 flex justify-center ${isSmallHeight ? "items-starte" : "items-center"}`}>
-            <div className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden overflow-y-auto">
+          <div className={`w-full h-full py-10 flex justify-center ${isSmallHeight ? "items-start" : "items-center"}`}>
+            <div onClick={(e) => e.stopPropagation()} className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden overflow-y-auto">
               <div className="p-4 border-b border-component-border">
                 <form className="grid grid-cols-2 gap-x-3 gap-y-4 max-sm:grid-cols-1">
                   <div>
@@ -765,7 +799,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     <span className="material-symbols-outlined">close</span>
                   </button>
                   <button disabled={allowSave(newLead) ? false : true} onClick={() => handleAddLead()} className="text-sm! min-w-18 bg-green-bg p-2 text-theme-green font-bold rounded-md cursor-pointer disabled:cursor-not-allowed!">
-                    Save
+                    Add
                   </button>
                 </div>
               </div>
@@ -776,14 +810,14 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
       {showRevenueModal && (
         <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
           <div className="w-full h-full flex justify-center items-center">
-            <div className="bg-input-bg w-full max-w-130 border border-component-border rounded-xl overflow-hidden">
+            <div onClick={(e) => e.stopPropagation()} className="bg-input-bg w-full max-w-130 border border-component-border rounded-xl overflow-hidden">
               <div className="py-4 px-3 border-b border-component-border">
                 <h3 className="font-bold text-primary text-[16px] mb-1">Add Revenue</h3>
                 <div className="relative">
                   <label htmlFor="revenue" className="block text-primary font-bold mb-1 text-[14px]">
                     Deal Size
                   </label>
-                  <input type="number" id="revenue" className="bg-input-bg w-full border border-component-border p-2 focus:border-violet-bg outline-none text-primary rounded-md pr-8" placeholder="$ XX, XXX" value={leadRevenue} onChange={(e) => setLeadRevenue(e.target.value)} />
+                  <input type="number" id="revenue" className="bg-input-bg w-full border border-component-border p-2 focus:border-violet-bg outline-none text-primary rounded-md pr-8" placeholder="$ " value={leadRevenue} onChange={(e) => setLeadRevenue(e.target.value)} />
                   <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary!">edit</span>
                 </div>
               </div>
@@ -821,7 +855,8 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                 </div>
 
                 <button
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation();
                     setToggleAddLead(true);
                   }}
                   className="py-1.75 px-3 bg-violet-bg text-white rounded-lg font-medium flex items-center gap-x-1"

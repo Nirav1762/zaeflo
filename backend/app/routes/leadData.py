@@ -3,9 +3,10 @@ from sqlalchemy import select, func, update, delete, insert
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
-from app.models.leads import Leads, UpdateLead, AddLead, AddRevenue
+from app.models.leads import Leads, UpdateLead, AddLead, AddRevenue, bulkDeleteLeads
 from app.models.deals import Deals
 from app.models.workspaces import Workspaces
+from app.models.countries import Countries
 from app.database.connection import sessionLocal
 
 from app.auth.auth import authenticateUser
@@ -36,8 +37,43 @@ def getLeads(currentUser = Depends(authenticateUser) ,db: Session = Depends(fetc
 @router.get("/allLeads")
 def getAllLead(currentUser = Depends(authenticateUser), db: Session = Depends(fetchDatabase)):
     workspaceId = currentUser["workspace_id"]
-    allLeads = db.scalars(select(Leads).join(Workspaces, Workspaces.workspace_id == Leads.workspace_id).where(Workspaces.workspace_id == workspaceId).order_by(func.greatest(Leads.repeated_on,Leads.created_at).desc(),Leads.lead_id.desc())).all()
-    return allLeads
+    userCountryStatement = select(Countries).join(Workspaces, Workspaces.country_id == Countries.country_id).where(Workspaces.workspace_id == workspaceId)
+    country = db.scalar(userCountryStatement)
+
+    userCountryISO = country.iso_code
+    userCountryCurrencyCode = country.currency_code
+    
+    allLeads = db.execute(
+        select(
+            Leads,
+            func.coalesce(func.sum(Deals.amount), 0).label("ltv")
+        )
+        .join(
+            Workspaces,
+            Workspaces.workspace_id == Leads.workspace_id
+        )
+        .outerjoin(
+            Deals,
+            (Deals.lead_id == Leads.lead_id) &
+            (Deals.is_valid.is_(True))
+        )
+        .where(Workspaces.workspace_id == workspaceId)
+        .group_by(Leads.lead_id)
+        .order_by(Leads.lead_id.desc())
+    ).all()
+    return [
+        {
+            **{
+                column.name: getattr(lead, column.name)
+                for column in Leads.__table__.columns
+            },
+            "ltv": float(ltv) if ltv else "",
+            "locale": userCountryISO,
+            "currency": userCountryCurrencyCode
+            
+        }
+        for lead, ltv in allLeads
+    ]
 
 @router.patch("/update/{lead_id}")
 def updateLead(lead: UpdateLead, lead_id: int, currentUser = Depends(authenticateUser), db: Session = Depends(fetchDatabase)):
@@ -89,10 +125,28 @@ def updateLead(lead: UpdateLead, lead_id: int, currentUser = Depends(authenticat
 @router.delete("/delete/{lead_id}")
 def deleteLead(lead_id: int, currentUser = Depends(authenticateUser), db: Session = Depends(fetchDatabase)):
     workspaceId = currentUser["workspace_id"]
+    db.execute(update(Leads).where(Leads.lead_id == lead_id, Leads.workspace_id == workspaceId).values(active_deal_id=None))
     db.execute(delete(Deals).where(Deals.lead_id == lead_id, Deals.workspace_id == workspaceId))
     result = db.execute(
         delete(Leads).where(
             Leads.lead_id == lead_id,
+            Leads.workspace_id == workspaceId
+        )
+    )
+
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Delete failed")
+
+    db.commit()
+    
+@router.delete("/bulk-delete")
+def bulkDelete(body: bulkDeleteLeads, currentUser = Depends(authenticateUser), db: Session = Depends(fetchDatabase)):
+    workspaceId = currentUser["workspace_id"]
+    db.execute(update(Leads).where(Leads.lead_id.in_(body.leadId), Leads.workspace_id == workspaceId).values(active_deal_id=None))
+    db.execute(delete(Deals).where(Deals.lead_id.in_(body.leadId), Deals.workspace_id == workspaceId))
+    result = db.execute(
+        delete(Leads).where(
+            Leads.lead_id.in_(body.leadId),
             Leads.workspace_id == workspaceId
         )
     )

@@ -111,3 +111,6 @@ class AddLead(BaseModel):
 class AddRevenue(BaseModel):
     lead_id: int
     amount: int | None = None
+    
+class bulkDeleteLeads(BaseModel):
+    leadId: list[int]

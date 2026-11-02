@@ -23,6 +23,11 @@ div > :has(.dashboard-error) {
 
 /* ------------------------------------------- */
 /* AG GRID CSS */
+/* AG ROW */
+.ag-row:hover .view-btn {
+  display: block;
+}
+
 /* AG CELL */
 .ag-cell-focus {
   border: 1px solid var(--theme-violet-bg) !important;
