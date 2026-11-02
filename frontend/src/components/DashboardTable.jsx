@@ -814,9 +814,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
               <div className="py-4 px-3 border-b border-component-border">
                 <h3 className="font-bold text-primary text-[16px] mb-1">Add Revenue</h3>
                 <div className="relative">
-                  <label htmlFor="revenue" className="block text-primary font-bold mb-1 text-[14px]">
-                    Deal Size
-                  </label>
+                  <label htmlFor="revenue" className="block text-primary font-bold mb-1 text-[14px]"></label>
                   <input type="number" id="revenue" className="bg-input-bg w-full border border-component-border p-2 focus:border-violet-bg outline-none text-primary rounded-md pr-8" placeholder="$ " value={leadRevenue} onChange={(e) => setLeadRevenue(e.target.value)} />
                   <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary!">edit</span>
                 </div>

@@ -60,7 +60,7 @@ const Sidebar = ({ sideBarOpen, setSideBarOpen, isMobile }) => {
                   <ul>
                     {sidebarLinks.map((link) => (
                       <li key={link.id} className="not-last:mb-1">
-                        <NavLink to={link.linkTo} onClick={() => setSideBarOpen(!sideBarOpen)} className={({ isActive }) => `transition-all duration-300 ease-in-out ${sideBarOpen ? "p-2" : "p-1.75"} flex items-center gap-x-2.5 rounded-lg ${isActive ? "bg-violet-bg *:text-white! *:font-semibold" : "bg-none *:text-primary! hover:bg-hover-bg"}`}>
+                        <NavLink to={link.linkTo} onClick={() => setSideBarOpen(false)} className={({ isActive }) => `transition-all duration-300 ease-in-out ${sideBarOpen ? "p-2" : "p-1.75"} flex items-center gap-x-2.5 rounded-lg ${isActive ? "bg-violet-bg *:text-white! *:font-semibold" : "bg-none *:text-primary! hover:bg-hover-bg"}`}>
                           <span className="material-symbols-outlined">{link.icon}</span>
                           <span className={`text-sm leading-none ${sideBarOpen ? "" : "hidden"}`}>{link.text}</span>
                         </NavLink>
