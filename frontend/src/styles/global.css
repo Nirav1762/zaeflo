@@ -189,3 +189,9 @@ div > :has(.dashboard-error) {
     opacity: 0;
   }
 }
+
+/* ------------------------------------------- */
+/* React Flow */
+.react-flow__panel > a {
+  display: none;
+}

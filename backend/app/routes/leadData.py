@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func, update, delete, insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 from sqlalchemy.exc import IntegrityError
 
 from app.models.leads import Leads, UpdateLead, AddLead, AddRevenue, bulkDeleteLeads
@@ -34,33 +34,56 @@ def getLeads(currentUser = Depends(authenticateUser) ,db: Session = Depends(fetc
     
     return recentLeads
 
+    
 @router.get("/allLeads")
-def getAllLead(currentUser = Depends(authenticateUser), db: Session = Depends(fetchDatabase)):
+def getAllLead(
+    currentUser=Depends(authenticateUser),
+    db: Session=Depends(fetchDatabase)
+):
     workspaceId = currentUser["workspace_id"]
-    userCountryStatement = select(Countries).join(Workspaces, Workspaces.country_id == Countries.country_id).where(Workspaces.workspace_id == workspaceId)
+
+    userCountryStatement = (
+        select(Countries)
+        .join(Workspaces, Workspaces.country_id == Countries.country_id)
+        .where(Workspaces.workspace_id == workspaceId)
+    )
+
     country = db.scalar(userCountryStatement)
 
     userCountryISO = country.iso_code
     userCountryCurrencyCode = country.currency_code
-    
+
+    AllDeals = aliased(Deals)
+    ActiveDeal = aliased(Deals)
+
     allLeads = db.execute(
         select(
             Leads,
-            func.coalesce(func.sum(Deals.amount), 0).label("ltv")
+            func.coalesce(func.sum(AllDeals.amount), 0).label("ltv"),
+            func.coalesce(ActiveDeal.amount, 0).label("current_value")
         )
         .join(
             Workspaces,
             Workspaces.workspace_id == Leads.workspace_id
         )
         .outerjoin(
-            Deals,
-            (Deals.lead_id == Leads.lead_id) &
-            (Deals.is_valid.is_(True))
+            AllDeals,
+            (AllDeals.lead_id == Leads.lead_id) &
+            (AllDeals.is_valid.is_(True))
+        )
+        .outerjoin(
+            ActiveDeal,
+            (ActiveDeal.deal_id == Leads.active_deal_id) &
+            (ActiveDeal.is_valid.is_(True))
         )
         .where(Workspaces.workspace_id == workspaceId)
-        .group_by(Leads.lead_id)
+        .group_by(
+            Leads.lead_id,
+            ActiveDeal.amount
+        )
         .order_by(Leads.lead_id.desc())
     ).all()
+
     return [
         {
             **{
@@ -68,11 +91,11 @@ def getAllLead(currentUser = Depends(authenticateUser), db: Session = Depends(fe
                 for column in Leads.__table__.columns
             },
             "ltv": float(ltv) if ltv else "",
+            "current_value": float(current_value) if current_value else "",
             "locale": userCountryISO,
             "currency": userCountryCurrencyCode
-            
         }
-        for lead, ltv in allLeads
+        for lead, ltv, current_value in allLeads
     ]
 
 @router.patch("/update/{lead_id}")
@@ -193,51 +216,106 @@ def findLead(first_name: str, lead_id: int | None = None, email: str | None = No
     return lead
 
 @router.post("/add")
-def addLead(lead: AddLead, currentUser = Depends(authenticateUser), db: Session = Depends(fetchDatabase)):
+@router.post("/add")
+def addLead(
+    lead: AddLead,
+    currentUser=Depends(authenticateUser),
+    db: Session = Depends(fetchDatabase)
+):
     try:
         leadData = lead.model_dump(exclude_none=True)
         leadData["workspace_id"] = currentUser["workspace_id"]
-        resultLeadId = db.execute(insert(Leads).values(**leadData).returning(Leads.lead_id))     
+
+        resultLeadId = db.execute(
+            insert(Leads)
+            .values(**leadData)
+            .returning(Leads.lead_id)
+        )
         leadId = resultLeadId.scalar_one()
-        
-        if(lead.lead_status_id == 3):
-            resultDealId = db.execute(insert(Deals).values(lead_id=leadId, workspace_id=currentUser["workspace_id"]))
+
+        # Create a deal when the lead is added as Closed.
+        if lead.lead_status_id == 3:
+            resultDealId = db.execute(
+                insert(Deals)
+                .values(
+                    lead_id=leadId,
+                    workspace_id=currentUser["workspace_id"]
+                )
+                .returning(Deals.deal_id)  # Important!
+            )
+
             dealId = resultDealId.scalar_one()
-            db.execute(update(Leads).where(Leads.lead_id == leadId).values(active_deal_id = dealId))
-            
+
+            db.execute(
+                update(Leads)
+                .where(Leads.lead_id == leadId)
+                .values(active_deal_id=dealId)
+            )
+
         db.commit()
         return leadId
+
     except IntegrityError as error:
         db.rollback()
+
         constraint = getattr(error.orig.diag, "constraint_name", None)
+
         if constraint == "unique_name_and_email":
-            raise HTTPException(
-                status_code=409,
-                detail="duplicate_email"
-            )
+            raise HTTPException(status_code=409, detail="duplicate_email")
 
         if constraint == "unique_name_and_phone":
-            raise HTTPException(
-                status_code=409,
-                detail="duplicate_phone"
-            )
-        
-        if constraint == "unique_name_and_email_and_phone":
-            raise HTTPException(
-                status_code=409,
-                detail="duplicate_email_and_phone"
-            )
+            raise HTTPException(status_code=409, detail="duplicate_phone")
 
-        raise HTTPException(
-            status_code=409,
-            detail="duplicate_lead"
+        if constraint == "unique_name_and_email_and_phone":
+            raise HTTPException(status_code=409, detail="duplicate_email_and_phone")
+
+        raise HTTPException(status_code=409, detail="duplicate_lead")
+
+    except Exception:
+        db.rollback()
+        raise
+    
+@router.post("/revenue")
+def addRevenue(
+    lead: AddRevenue,
+    currentUser=Depends(authenticateUser),
+    db: Session = Depends(fetchDatabase)
+):
+    workspaceId = currentUser["workspace_id"]
+
+    try:
+        activeDealId = db.scalar(
+            select(Leads.active_deal_id).where(
+                Leads.lead_id == lead.lead_id,
+                Leads.workspace_id == workspaceId
+            )
         )
 
-@router.post("/revenue")
-def addRevenue(lead: AddRevenue | None = None, currentUser = Depends(authenticateUser), db: Session = Depends(fetchDatabase)):
-    workspaceId = currentUser["workspace_id"]
-    result = db.execute(
-        update(Deals).where(Deals.deal_id == Leads.active_deal_id, Deals.lead_id == lead.lead_id, Deals.workspace_id == workspaceId, Leads.workspace_id == workspaceId).values(amount=lead.amount))
-    if result.rowcount == 0:
-        raise HTTPException(status_code=404, detail="Add revenue failed")
-    db.commit()
+        if activeDealId is None:
+            raise HTTPException(
+                status_code=404,
+                detail="No active deal found for this lead"
+            )
+
+        result = db.execute(
+            update(Deals)
+            .where(
+                Deals.deal_id == activeDealId,
+                Deals.lead_id == lead.lead_id,
+                Deals.workspace_id == workspaceId
+            )
+            .values(amount=lead.amount)
+        )
+
+        if result.rowcount == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Deal not found"
+            )
+
+        db.commit()
+        return {"message": "Revenue added successfully"}
+
+    except Exception:
+        db.rollback()
+        raise

@@ -4,6 +4,7 @@ import { router } from "./app/routes/Router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastContainer, cssTransition } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import "@xyflow/react/dist/style.css";
 
 import "./index.css";
 

@@ -32,6 +32,9 @@
   --theme-button-bg: #1e3a8a0f;
   --theme-button-dot-color: #515569;
 
+  /* Controls Button */
+  --theme-control-button-bg: #f6f6f6;
+
   /* Input */
   --theme-input-bg: #ffffff;
 
@@ -72,6 +75,9 @@
   --theme-button-bg: #94a3b814;
   --theme-button-dot-color: #94a3b8;
 
+  /* Controls Button */
+  --theme-control-button-bg: #303030;
+
   /* Input */
   --theme-input-bg: #0e1016;
 }
@@ -103,6 +109,7 @@
 
   --color-button-bg: var(--theme-button-bg);
   --color-button-dot-bg: var(--theme-button-dot-bg);
+  --color-control-button-bg: var(--theme-control-button-bg);
 
   --color-input-bg: var(--theme-input-bg);
 

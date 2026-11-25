@@ -109,80 +109,6 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
     return `${years} year${years !== 1 ? "s" : ""} ago`;
   }
 
-  async function handleSaveEdit() {
-    if (!allowSave(editedLead)) return;
-    try {
-      const email = editedLead.email?.trim() || null;
-      const phone = editedLead.phone?.trim() || null;
-      const params = {
-        lead_id: editedLead.lead_id,
-        first_name: editedLead.first_name.trim().toLowerCase(),
-      };
-      const originalLead = await fetchLead(params);
-      let payload = { ...editedLead, email, phone };
-      const now = new Date();
-
-      // If original lead is not new and lead is edited to new, overwrite creation date
-      if (originalLead.lead_status_id != 1 && editedLead.lead_status_id == 1) {
-        payload = { ...payload, created_at: now.toISOString() };
-      }
-      // If original lead is not returning or retry and lead edited to returning or retry, add repeating date
-      if ((editedLead.lead_status_id == 6 || editedLead.lead_status_id == 7) && originalLead.lead_status_id != 6 && originalLead.lead_status_id != 7) {
-        payload = { ...payload, repeated_on: now.toISOString() };
-      }
-      await updateLead(editedLead.lead_id, payload);
-
-      if (originalLead.lead_status_id != 3 && editedLead.lead_status_id == 3) {
-        if (viewLead) {
-          setViewLead(false);
-        }
-        setShowRevenueModal(true);
-      }
-
-      await queryClient.invalidateQueries({
-        queryKey: ["recentLeads"],
-      });
-      await queryClient.invalidateQueries({
-        queryKey: ["dashboardData"],
-      });
-      handleViewLead({ ...editedLead });
-      setEditedLead(null);
-      setIsDuplicatePhone(false);
-      setIsDuplicateEmail(false);
-
-      toast(<CustomToast type={"success"} title="Lead Updated" message="Lead information updated successfully." />);
-    } catch (error) {
-      if (error.status === 409) {
-        if (error.detail === "duplicate_email") {
-          setIsDuplicateEmail(true);
-          setIsDuplicatePhone(false);
-          if (viewLead) {
-            setBlockSave(true);
-          }
-        }
-
-        if (error.detail === "duplicate_phone") {
-          setIsDuplicatePhone(true);
-          setIsDuplicateEmail(false);
-          if (viewLead) {
-            setBlockSave(true);
-          }
-        }
-
-        if (error.detail === "duplicate_email_and_phone") {
-          setIsDuplicatePhone(true);
-          setIsDuplicateEmail(true);
-          if (viewLead) {
-            setBlockSave(true);
-          }
-        }
-
-        return;
-      }
-      toast(<CustomToast type={"failed"} title="Update Failed" message="Lead information could not be updated. Please try again." />);
-    }
-  }
-
   async function handleAddLead() {
     if (!allowSave(newLead)) return;
     let payload = {
@@ -206,11 +132,12 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
 
       // If lead added as closed, show revenue modal
       if (payload.lead_status_id == 3) {
-        setFoundLead(leadId);
+        setFoundLead({
+          lead_id: typeof leadId === "object" ? leadId.lead_id : leadId,
+        });
         setShowRevenueModal(true);
       }
-      await queryClient.invalidateQueries({ queryKey: ["recentLeads"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboardData"] });
+      await queryClient.invalidateQueries({ queryKey: ["allLeads"] });
       toast(<CustomToast type={"success"} title="Lead Added" message="Lead was added successfully." />);
     } catch (error) {
       if (error.status !== 409 || !["duplicate_email", "duplicate_phone", "duplicate_email_and_phone"].includes(error.detail)) {
@@ -260,30 +187,169 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
         await updateLead(lead.lead_id, updatePayload);
         setNewLead(null);
         setToggleAddLead(false);
-        await queryClient.invalidateQueries({ queryKey: ["recentLeads"] });
-        await queryClient.invalidateQueries({ queryKey: ["dashboardData"] });
+        await queryClient.invalidateQueries({ queryKey: ["allLeads"] });
         toast(<CustomToast type={"success"} title="Lead Added" message="Lead was added successfully." />);
 
         // If lead set to closed, show revenue adding modal
         if (lead.lead_status_id != 3 && payload.lead_status_id == 3) {
-          setFoundLead(lead.lead_id);
+          setFoundLead({
+            lead_id: lead.lead_id,
+          });
           setShowRevenueModal(true);
         }
       }
     }
   }
 
+  async function handleViewLead(leadData) {
+    try {
+      const params = {
+        lead_id: leadData.lead_id,
+        first_name: leadData.first_name.trim().toLowerCase(),
+        email: isDuplicateEmail ? leadData.email.trim().toLowerCase() : null,
+        phone: isDuplicatePhone ? leadData.phone.trim() : null,
+      };
+
+      const lead = await fetchLead(params);
+
+      if (leadData.lead_id == null) {
+        setEditedLead(lead);
+      }
+
+      setFoundLead(lead);
+      setViewLead(true);
+    } catch (error) {
+      return;
+    }
+  }
+
+  async function handleEditLead(leadData) {
+    try {
+      const params = {
+        lead_id: leadData.lead_id,
+        first_name: leadData.first_name.trim().toLowerCase(),
+        email: null,
+        phone: null,
+      };
+
+      const lead = await fetchLead(params);
+
+      setFoundLead(lead);
+      setEditedLead({ ...lead });
+      setIsDuplicateEmail(false);
+      setIsDuplicatePhone(false);
+      setBlockSave(false);
+      setViewLead(true);
+    } catch (error) {
+      return;
+    }
+  }
+
+  async function handleSaveEdit() {
+    if (!allowSave(editedLead)) return;
+
+    try {
+      const email = editedLead.email?.trim() || null;
+      const phone = editedLead.phone?.trim() || null;
+
+      const params = {
+        lead_id: editedLead.lead_id,
+        first_name: editedLead.first_name.trim().toLowerCase(),
+      };
+
+      const originalLead = await fetchLead(params);
+
+      let payload = { ...editedLead, email, phone };
+      const now = new Date();
+
+      // If original lead is not new and lead is edited to new, overwrite creation date.
+      if (originalLead.lead_status_id != 1 && editedLead.lead_status_id == 1) {
+        payload = {
+          ...payload,
+          created_at: now.toISOString(),
+        };
+      }
+
+      // If original lead is not returning or retry and lead edited to returning or retry, add repeating date.
+      if ((editedLead.lead_status_id == 6 || editedLead.lead_status_id == 7) && originalLead.lead_status_id != 6 && originalLead.lead_status_id != 7) {
+        payload = {
+          ...payload,
+          repeated_on: now.toISOString(),
+        };
+      }
+
+      await updateLead(editedLead.lead_id, payload);
+
+      await queryClient.invalidateQueries({
+        queryKey: ["allLeads"],
+      });
+
+      if (originalLead.lead_status_id != 3 && editedLead.lead_status_id == 3) {
+        // Preserve the lead so the revenue modal can use its lead_id.
+        setFoundLead({ ...editedLead });
+        setEditedLead(null);
+        setViewLead(false);
+        setIsDuplicateEmail(false);
+        setIsDuplicatePhone(false);
+        setBlockSave(false);
+        setShowRevenueModal(true);
+      } else {
+        await handleViewLead({ ...editedLead });
+
+        setEditedLead(null);
+        setViewLead(false);
+        setIsDuplicateEmail(false);
+        setIsDuplicatePhone(false);
+        setFoundLead(null);
+        setBlockSave(false);
+      }
+
+      toast(<CustomToast type={"success"} title="Lead Updated" message="Lead information updated successfully." />);
+    } catch (error) {
+      if (error.status === 409) {
+        if (error.detail === "duplicate_email") {
+          setIsDuplicateEmail(true);
+          setIsDuplicatePhone(false);
+
+          if (viewLead) {
+            setBlockSave(true);
+          }
+        }
+
+        if (error.detail === "duplicate_phone") {
+          setIsDuplicatePhone(true);
+          setIsDuplicateEmail(false);
+
+          if (viewLead) {
+            setBlockSave(true);
+          }
+        }
+
+        if (error.detail === "duplicate_email_and_phone") {
+          setIsDuplicatePhone(true);
+          setIsDuplicateEmail(true);
+
+          if (viewLead) {
+            setBlockSave(true);
+          }
+        }
+
+        return;
+      }
+
+      toast(<CustomToast type={"failed"} title="Update Failed" message="Lead information could not be updated. Please try again." />);
+    }
+  }
+
   async function handleAddRevenue() {
     const payload = {
-      lead_id: foundLead,
-      amount: leadRevenue.trim() == "" ? null : leadRevenue.trim(),
+      lead_id: foundLead?.lead_id,
+      amount: leadRevenue.trim() === "" ? null : leadRevenue.trim(),
     };
 
     try {
       await addRevenue(payload);
-
-      await queryClient.invalidateQueries({ queryKey: ["recentLeads"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboardData"] });
+      await queryClient.invalidateQueries({ queryKey: ["allLeads"] });
 
       if (leadRevenue.trim() !== "") {
         toast(<CustomToast type={"success"} title="Revenue Added" message="Revenue was added successfully." />);
@@ -305,23 +371,6 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
       toast(<CustomToast type={"success"} title="Lead Deleted" message="Lead was deleted successfully." />);
     } catch (error) {
       toast(<CustomToast type={"failed"} title="Delete Failed" message="Lead could not be deleted. Please try again." />);
-    }
-  }
-
-  async function handleViewLead(leadData) {
-    try {
-      const params = {
-        lead_id: leadData.lead_id,
-        first_name: leadData.first_name.trim().toLowerCase(),
-        email: isDuplicateEmail ? leadData.email.trim().toLowerCase() : null,
-        phone: isDuplicatePhone ? leadData.phone.trim() : null,
-      };
-      const lead = await fetchLead(params);
-      leadData.lead_id == null && setEditedLead(lead);
-      setFoundLead(lead);
-      setViewLead(true);
-    } catch (error) {
-      return;
     }
   }
 
@@ -427,39 +476,68 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
           </div>
         </div>
       )}
-      {viewLead && (
-        <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
-          <div className={`w-full h-full py-10 flex justify-center ${isSmallHeight ? "items-starte" : "items-center"}`}>
+      {viewLead && foundLead && (
+        <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs px-5 z-999">
+          <div className={`w-full h-full py-10 flex justify-center ${isSmallHeight ? "items-start" : "items-center"}`}>
             <div onClick={(e) => e.stopPropagation()} className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden overflow-y-auto">
               <div className="p-4 border-b border-component-border">
-                {foundLead.isRepeatBuyer && (
-                  <div className="relative pl-6 mb-5 flex items-center">
-                    <p className="text-[#DA954B] text-[15px] leading-none mt-px font-bold">Repeat Buyer</p>
-                    <span className="material-symbols-outlined text-[17px]! text-[#DA954B] absolute top-1/2 -translate-y-1/2 font-bold! left-0">crown</span>
-                  </div>
-                )}
-                <form className="grid grid-cols-2 gap-x-3 gap-y-4 max-sm:grid-cols-1">
+                <form className="grid grid-cols-2 gap-x-3 gap-y-4 max-sm:grid-cols-1" onSubmit={(e) => e.preventDefault()}>
                   <div>
                     <div className="relative">
                       <label htmlFor="firstName" className="block text-primary font-bold mb-1 text-[14px]">
                         First Name
                       </label>
-                      <input type="text" id="firstName" readOnly={editedLead ? false : true} className={`bg-input-bg w-full border border-component-border p-2 text-primary rounded-md pr-8 ${editedLead && !isDuplicateEmail && !isDuplicatePhone && editedLead?.first_name?.trim() != "" ? "focus:border-violet-bg" : ""} ${editedLead?.first_name?.trim() == "" || isDuplicateEmail || isDuplicatePhone ? "outline-theme-red outline-1" : "outline-none"} text-[14px]!`} placeholder={foundLead?.first_name ? foundLead.first_name : "John"} value={editedLead ? editedLead.first_name : foundLead?.first_name ?? ""} onChange={(e) => (setEditedLead({ ...editedLead, first_name: e.target.value }), setIsDuplicateEmail(false), setIsDuplicatePhone(false))} />
-                      {editedLead && <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary!">edit</span>}
+
+                      <input
+                        type="text"
+                        id="firstName"
+                        readOnly={!editedLead}
+                        className={`bg-input-bg w-full border border-component-border p-2 text-primary rounded-md pr-8 ${editedLead && !isDuplicateEmail && !isDuplicatePhone && editedLead?.first_name?.trim() != "" ? "focus:border-violet-bg" : ""} ${editedLead?.first_name?.trim() == "" || isDuplicateEmail || isDuplicatePhone ? "outline-theme-red outline-1" : "outline-none"} text-[14px]!`}
+                        placeholder={foundLead?.first_name ? foundLead.first_name : "John"}
+                        value={editedLead ? editedLead.first_name ?? "" : foundLead?.first_name ?? ""}
+                        onChange={(e) => {
+                          setEditedLead({
+                            ...editedLead,
+                            first_name: e.target.value,
+                          });
+                          setIsDuplicateEmail(false);
+                          setIsDuplicatePhone(false);
+                        }}
+                      />
+
+                      {editedLead && <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary">edit</span>}
                     </div>
-                    {editedLead?.first_name.trim() == "" && (
+
+                    {editedLead?.first_name?.trim() == "" && (
                       <p className="text-[10px] flex items-center gap-x-1 leading-none text-theme-red my-2">
-                        <span className="material-symbols-outlined text-[12px]! mb-0.5">info</span>First name is required
+                        <span className="material-symbols-outlined text-[12px]! mb-0.5">info</span>
+                        First name is required
                       </p>
                     )}
                   </div>
+
                   <div>
                     <div className="relative">
                       <label htmlFor="lastName" className="block text-primary font-bold mb-1 text-[14px]">
                         Last Name
                       </label>
-                      <input type="text" id="lastName" readOnly={editedLead ? false : true} className={`bg-input-bg w-full border border-component-border p-2 pr-8 ${editedLead ? "focus:border-violet-bg" : ""} text-primary rounded-md outline-none text-[14px]!`} placeholder={foundLead?.last_name ? foundLead.last_name : "Doe"} value={editedLead ? editedLead.last_name : foundLead?.last_name ?? ""} onChange={(e) => setEditedLead({ ...editedLead, last_name: e.target.value })} />
-                      {editedLead && <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary!">edit</span>}
+
+                      <input
+                        type="text"
+                        id="lastName"
+                        readOnly={!editedLead}
+                        className={`bg-input-bg w-full border border-component-border p-2 pr-8 ${editedLead ? "focus:border-violet-bg" : ""} text-primary rounded-md outline-none text-[14px]!`}
+                        placeholder={foundLead?.last_name || "Doe"}
+                        value={editedLead ? editedLead.last_name ?? "" : foundLead?.last_name ?? ""}
+                        onChange={(e) =>
+                          setEditedLead({
+                            ...editedLead,
+                            last_name: e.target.value,
+                          })
+                        }
+                      />
+
+                      {editedLead && <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary">edit</span>}
                     </div>
                   </div>
 
@@ -468,19 +546,26 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                       <label htmlFor="email" className="block text-primary font-bold mb-1 text-[14px]">
                         Email
                       </label>
+
                       <input
                         type="email"
                         id="email"
-                        readOnly={editedLead ? false : true}
-                        className={`bg-input-bg w-full border border-component-border p-2 pr-8 ${editedLead && !isDuplicateEmail && (editedLead?.phone?.trim() != "" || editedLead?.email.trim() != "") ? "focus:border-violet-bg" : ""} text-primary rounded-md ${(editedLead?.email?.trim() == "" && editedLead?.phone?.trim() == "") || isDuplicateEmail ? "outline-theme-red outline-1" : "outline-none"} text-[14px]!`}
-                        placeholder={foundLead?.email ? foundLead.email : "johndoes@gmail.com"}
-                        value={editedLead ? editedLead.email : foundLead?.email ?? ""}
+                        readOnly={!editedLead}
+                        className={`bg-input-bg w-full border border-component-border p-2 pr-8 ${editedLead && !isDuplicateEmail && (editedLead?.phone?.trim() != "" || editedLead?.email?.trim() != "") ? "focus:border-violet-bg" : ""} text-primary rounded-md ${(editedLead?.email?.trim() == "" && editedLead?.phone?.trim() == "") || isDuplicateEmail ? "outline-theme-red outline-1" : "outline-none"} text-[14px]!`}
+                        placeholder={foundLead?.email || "johndoes@gmail.com"}
+                        value={editedLead ? editedLead.email ?? "" : foundLead?.email ?? ""}
                         onChange={(e) => {
-                          setEditedLead({ ...editedLead, email: e.target.value }), setIsDuplicateEmail(false);
+                          setEditedLead({
+                            ...editedLead,
+                            email: e.target.value,
+                          });
+                          setIsDuplicateEmail(false);
                         }}
                       />
-                      {editedLead && <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary!">edit</span>}
+
+                      {editedLead && <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary">edit</span>}
                     </div>
+
                     {editedLead?.email?.trim() == "" && editedLead?.phone?.trim() == "" && (
                       <p className="text-[10px] flex items-center gap-x-1 leading-none text-theme-red mt-2">
                         <span className="material-symbols-outlined text-[12px]! mb-0.5">info</span>
@@ -488,32 +573,42 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                       </p>
                     )}
                   </div>
+
                   <div>
                     <div className="relative">
                       <label htmlFor="phone" className="block text-primary font-bold mb-1 text-[14px]">
                         Phone
                       </label>
+
                       <input
                         type="tel"
                         id="phone"
-                        readOnly={editedLead ? false : true}
-                        className={`bg-input-bg w-full border border-component-border p-2 pr-8 ${editedLead && !isDuplicatePhone && (editedLead?.phone?.trim() != "" || editedLead?.email.trim() != "") ? "focus:border-violet-bg" : ""} text-primary rounded-md ${(editedLead?.phone?.trim() == "" && editedLead?.email?.trim() == "") || isDuplicatePhone ? "outline-theme-red outline-1" : "outline-none"} text-[14px]!`}
-                        placeholder={foundLead?.phone ? foundLead.phone : "9999999999"}
-                        value={editedLead ? editedLead.phone : foundLead?.phone ?? ""}
+                        readOnly={!editedLead}
+                        className={`bg-input-bg w-full border border-component-border p-2 pr-8 ${editedLead && !isDuplicatePhone && (editedLead?.phone?.trim() != "" || editedLead?.email?.trim() != "") ? "focus:border-violet-bg" : ""} text-primary rounded-md ${(editedLead?.phone?.trim() == "" && editedLead?.email?.trim() == "") || isDuplicatePhone ? "outline-theme-red outline-1" : "outline-none"} text-[14px]!`}
+                        placeholder={foundLead?.phone || "9999999999"}
+                        value={editedLead ? editedLead.phone ?? "" : foundLead?.phone ?? ""}
                         onChange={(e) => {
-                          setEditedLead({ ...editedLead, phone: e.target.value }), setIsDuplicatePhone(false);
+                          setEditedLead({
+                            ...editedLead,
+                            phone: e.target.value,
+                          });
+                          setIsDuplicatePhone(false);
                         }}
                       />
-                      {editedLead && <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary!">edit</span>}
+
+                      {editedLead && <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary">edit</span>}
                     </div>
                   </div>
 
                   {(isDuplicateEmail || isDuplicatePhone) && (
                     <p className="text-[13px] col-span-2 flex items-center gap-x-1 leading-none text-theme-red max-sm:col-span-1">
                       <span className="material-symbols-outlined text-[12px]! mt-px">info</span>
-                      {isDuplicateEmail && !isDuplicatePhone && <span className="text-wrap mt-0.5"> Another lead with same name and email already exists.</span>}
-                      {!isDuplicateEmail && isDuplicatePhone && <span className="text-wrap mt-0.5"> Another lead with same name and phone number already exists.</span>}
-                      {isDuplicateEmail && isDuplicatePhone && <span className="text-wrap mt-0.5"> Another lead with same name, email and phone number already exists.</span>}
+
+                      {isDuplicateEmail && !isDuplicatePhone && <span className="text-wrap mt-0.5">Another lead with same name and email already exists.</span>}
+
+                      {!isDuplicateEmail && isDuplicatePhone && <span className="text-wrap mt-0.5">Another lead with same name and phone number already exists.</span>}
+
+                      {isDuplicateEmail && isDuplicatePhone && <span className="text-wrap mt-0.5">Another lead with same name, email and phone number already exists.</span>}
                     </p>
                   )}
 
@@ -521,26 +616,57 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                     <label htmlFor="companyName" className="block text-primary font-bold mb-1 text-[14px]">
                       Company Name
                     </label>
-                    <input type="text" id="CompanyName" readOnly={editedLead ? false : true} className={`bg-input-bg w-full border border-component-border p-2 pr-8 ${editedLead ? "focus:border-violet-bg" : ""} text-primary rounded-md outline-none text-[14px]!`} placeholder={foundLead?.company_name ? foundLead.company_name : userDetail.company} value={editedLead ? editedLead.company_name : foundLead?.company_name ?? ""} onChange={(e) => setEditedLead({ ...editedLead, company_name: e.target.value })} />
-                    {editedLead && <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary!">edit</span>}
+
+                    <input
+                      type="text"
+                      id="CompanyName"
+                      readOnly={!editedLead}
+                      className={`bg-input-bg w-full border border-component-border p-2 pr-8 ${editedLead ? "focus:border-violet-bg" : ""} text-primary rounded-md outline-none text-[14px]!`}
+                      placeholder={foundLead?.company_name || userDetail?.company}
+                      value={editedLead ? editedLead.company_name ?? "" : foundLead?.company_name ?? ""}
+                      onChange={(e) =>
+                        setEditedLead({
+                          ...editedLead,
+                          company_name: e.target.value,
+                        })
+                      }
+                    />
+
+                    {editedLead && <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary">edit</span>}
                   </div>
 
                   <div>
                     <label htmlFor="source" className="block text-primary font-bold mb-1 text-[14px]">
                       Source
                     </label>
-                    <Combobox id="source" disabled={editedLead ? false : true} autoHighlight items={leadSources} value={editedLead ? editedLead.lead_source_id : foundLead.lead_source_id} onValueChange={(value) => setEditedLead({ ...editedLead, lead_source_id: value })}>
+
+                    <Combobox
+                      id="source"
+                      disabled={!editedLead}
+                      autoHighlight
+                      items={leadSources}
+                      value={editedLead?.lead_source_id ?? foundLead?.lead_source_id}
+                      onValueChange={(value) =>
+                        setEditedLead((prev) => ({
+                          ...prev,
+                          lead_source_id: value,
+                        }))
+                      }
+                    >
                       <ComboboxChips ref={sourceAnchor}>
                         <ComboboxValue>
                           <React.Fragment>
-                            <div className={`py-1.5 px-2 w-fit ${badgeColors[leadSources.find((source) => source.lead_source_id == (editedLead ? editedLead.lead_source_id : foundLead.lead_source_id))?.source_name]?.bg} rounded-md font-medium flex items-center gap-x-1`}>
-                              <span className={`text-[11px] ${badgeColors[leadSources.find((source) => source.lead_source_id == (editedLead ? editedLead.lead_source_id : foundLead.lead_source_id))?.source_name]?.text} leading-none`}>{leadSources.find((source) => source.lead_source_id == (editedLead ? editedLead.lead_source_id : foundLead.lead_source_id))?.source_name}</span>
+                            <div className={`py-1.5 px-2 w-fit rounded-md font-medium flex items-center gap-x-1 ${badgeColors[leadSources.find((source) => source.lead_source_id == (editedLead?.lead_source_id ?? foundLead?.lead_source_id))?.source_name]?.bg ?? ""}`}>
+                              <span className={`text-[11px] leading-none ${badgeColors[leadSources.find((source) => source.lead_source_id == (editedLead?.lead_source_id ?? foundLead?.lead_source_id))?.source_name]?.text ?? ""}`}>{leadSources.find((source) => source.lead_source_id == (editedLead?.lead_source_id ?? foundLead?.lead_source_id))?.source_name ?? "Select source"}</span>
                             </div>
+
                             <ComboboxChipsInput hidden />
                           </React.Fragment>
                         </ComboboxValue>
+
                         {editedLead && <span className="material-symbols-outlined font-medium! text-[22px]! text-secondary">keyboard_arrow_down</span>}
                       </ComboboxChips>
+
                       <ComboboxContent anchor={sourceAnchor}>
                         <ComboboxList>
                           {leadSources.map((source) => (
@@ -552,22 +678,39 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                       </ComboboxContent>
                     </Combobox>
                   </div>
+
                   <div>
                     <label htmlFor="status" className="block text-primary font-bold mb-1 text-[14px]">
                       Status
                     </label>
-                    <Combobox id="status" disabled={editedLead ? false : true} value={editedLead ? editedLead.lead_source_id : foundLead.lead_source_id} autoHighlight items={leadStatuses} onValueChange={(value) => setEditedLead({ ...editedLead, lead_status_id: value })}>
+
+                    <Combobox
+                      id="status"
+                      disabled={!editedLead}
+                      value={editedLead?.lead_status_id ?? foundLead?.lead_status_id}
+                      autoHighlight
+                      items={leadStatuses}
+                      onValueChange={(value) =>
+                        setEditedLead((prev) => ({
+                          ...prev,
+                          lead_status_id: value,
+                        }))
+                      }
+                    >
                       <ComboboxChips ref={statusAnchor}>
                         <ComboboxValue>
                           <React.Fragment>
-                            <div className={`py-1.5 px-2 w-fit ${badgeColors[leadStatuses.find((status) => status.lead_status_id == (editedLead ? editedLead.lead_status_id : foundLead.lead_status_id))?.status_type].bg} rounded-md font-medium flex items-center gap-x-1`}>
-                              <span className={`text-[11px] ${badgeColors[leadStatuses.find((status) => status.lead_status_id == (editedLead ? editedLead.lead_status_id : foundLead.lead_status_id))?.status_type].text} leading-none`}>{leadStatuses.find((status) => status.lead_status_id == (editedLead ? editedLead.lead_status_id : foundLead.lead_status_id))?.status_type}</span>
+                            <div className={`py-1.5 px-2 w-fit rounded-md font-medium flex items-center gap-x-1 ${badgeColors[leadStatuses.find((status) => status.lead_status_id == (editedLead?.lead_status_id ?? foundLead?.lead_status_id))?.status_type]?.bg ?? ""}`}>
+                              <span className={`text-[11px] leading-none ${badgeColors[leadStatuses.find((status) => status.lead_status_id == (editedLead?.lead_status_id ?? foundLead?.lead_status_id))?.status_type]?.text ?? ""}`}>{leadStatuses.find((status) => status.lead_status_id == (editedLead?.lead_status_id ?? foundLead?.lead_status_id))?.status_type ?? "Select status"}</span>
                             </div>
+
                             <ComboboxChipsInput hidden />
                           </React.Fragment>
                         </ComboboxValue>
+
                         {editedLead && <span className="material-symbols-outlined font-medium! text-[22px]! text-secondary">keyboard_arrow_down</span>}
                       </ComboboxChips>
+
                       <ComboboxContent anchor={statusAnchor}>
                         <ComboboxList>
                           {leadStatuses.map((status) => (
@@ -579,62 +722,57 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                       </ComboboxContent>
                     </Combobox>
                   </div>
+
                   {foundLead.totalRevenue && (
                     <div className="col-span-2 max-sm:col-span-1">
                       <label htmlFor="totalRevenue" className="block text-primary font-bold mb-1 text-[14px]">
                         Lead LTV
                       </label>
-                      <input type="text" readOnly id="totalRevenue" className={`cursor-not-allowed bg-input-bg w-full border border-component-border p-2 text-primary rounded-md outline-none text-[14px]!`} value={formatRevenue(foundLead.totalRevenue, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} />
-                    </div>
-                  )}
-                  <div className={`${foundLead.repeated_on ? "" : "col-span-2 max-sm:col-span-1"}`}>
-                    <label htmlFor="creationDate" className="block text-primary font-bold mb-1 text-[14px]">
-                      First Seen
-                    </label>
-                    <input type="text" readOnly id="creationDate" className={`cursor-not-allowed bg-input-bg w-full border border-component-border p-2 text-primary rounded-md outline-none text-[14px]!`} value={formatDate(foundLead.created_at)} />
-                  </div>
-                  {foundLead.repeated_on && (
-                    <div>
-                      <label htmlFor="returnDate" className="block text-primary font-bold mb-1 text-[14px]">
-                        Returned On
-                      </label>
-                      <input type="text" readOnly id="returnDate" className={`cursor-not-allowed bg-input-bg w-full border border-component-border p-2 text-primary rounded-md outline-none text-[14px]!`} value={formatDate(foundLead.repeated_on)} />
+
+                      <input type="text" readOnly id="totalRevenue" className="cursor-not-allowed bg-input-bg w-full border border-component-border p-2 text-primary rounded-md outline-none text-[14px]!" value={formatRevenue(foundLead.totalRevenue, `en-${dashboardData.isoCode}`, dashboardData.currencyCode)} />
                     </div>
                   )}
                 </form>
               </div>
+
               <div className="p-4">
                 <div className="flex gap-x-2 justify-end">
                   <button
+                    type="button"
                     onClick={() => {
-                      setEditedLead(null), setViewLead(false), setIsDuplicateEmail(false), setIsDuplicatePhone(false), setFoundLead(null), setBlockSave(false);
+                      setEditedLead(null);
+                      setViewLead(false);
+                      setIsDuplicateEmail(false);
+                      setIsDuplicatePhone(false);
+                      setFoundLead(null);
+                      setBlockSave(false);
                     }}
                     className="text-primary! absolute top-2 right-2 cursor-pointer"
                   >
                     <span className="material-symbols-outlined">close</span>
                   </button>
+
                   {editedLead != null && (
                     <button
-                      onClick={() => {
-                        setEditedLead(null), setIsDuplicateEmail(false), setIsDuplicatePhone(false), handleViewLead(foundLead);
+                      type="button"
+                      onClick={async () => {
+                        setEditedLead(null);
+                        setIsDuplicateEmail(false);
+                        setIsDuplicatePhone(false);
+                        await handleViewLead(foundLead);
                       }}
                       className="text-sm! min-w-18 bg-red-bg p-2 text-theme-red font-bold rounded-md cursor-pointer"
                     >
                       Discard
                     </button>
                   )}
+
                   {editedLead == null ? (
-                    <button onClick={() => setEditedLead({ ...foundLead })} className="text-sm! min-w-18 bg-green-bg p-2 text-theme-green font-bold rounded-md cursor-pointer">
+                    <button type="button" onClick={() => setEditedLead({ ...foundLead })} className="text-sm! min-w-18 bg-green-bg p-2 text-theme-green font-bold rounded-md cursor-pointer">
                       Edit
                     </button>
                   ) : (
-                    <button
-                      disabled={editedLead ? !allowSave(editedLead) : true}
-                      onClick={() => {
-                        handleSaveEdit();
-                      }}
-                      className="text-sm! min-w-18 bg-green-bg p-2 text-theme-green font-bold rounded-md cursor-pointer disabled:cursor-not-allowed!"
-                    >
+                    <button type="button" disabled={!allowSave(editedLead)} onClick={handleSaveEdit} className="text-sm! min-w-18 bg-green-bg p-2 text-theme-green font-bold rounded-md cursor-pointer disabled:cursor-not-allowed!">
                       Save
                     </button>
                   )}
@@ -816,7 +954,7 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                 <div className="relative">
                   <label htmlFor="revenue" className="block text-primary font-bold mb-1 text-[14px]"></label>
                   <input type="number" id="revenue" className="bg-input-bg w-full border border-component-border p-2 focus:border-violet-bg outline-none text-primary rounded-md pr-8" placeholder="$ " value={leadRevenue} onChange={(e) => setLeadRevenue(e.target.value)} />
-                  <span className="material-symbols-outlined absolute right-3 top-1/2 translate-y-1/2 text-[14px]! text-secondary!">edit</span>
+                  <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-[14px]! text-secondary!">edit</span>
                 </div>
               </div>
               <div className="py-4 px-3 flex gap-x-2 justify-end">
@@ -829,8 +967,11 @@ export function DashboardTable({ leads, leadSources, leadStatuses, totalLeads, d
                   Add Later
                 </button>
                 <button
-                  onClick={() => {
-                    handleAddRevenue(), setShowRevenueModal(false), setLeadRevenue(""), setFoundLead(null);
+                  onClick={async () => {
+                    await handleAddRevenue();
+                    setShowRevenueModal(false);
+                    setLeadRevenue("");
+                    setFoundLead(null);
                   }}
                   className="text-sm! bg-green-bg p-2 px-6.5 text-theme-green font-bold rounded-md cursor-pointer"
                 >
