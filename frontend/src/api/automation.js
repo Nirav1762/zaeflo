@@ -1,12 +1,111 @@
 const API_URL = "http://localhost:8000";
 
-export const getWorkflows = async () => {
-  const response = await fetch(`${API_URL}/automation/`);
+export async function fetchWorkflows() {
+  const response = await fetch(`${API_URL}/automation/workflows`);
+  const data = await response.json();
+  const workflows = data.data;
 
   if (!response.ok) {
-    const error = await response.json();
     throw new Error(JSON.stringify(error.detail));
   }
 
-  return await response.json();
-};
+  return workflows;
+}
+
+export async function fetchCreateWorkflow() {
+  const response = await fetch(`${API_URL}/automation/workflows`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      nodes: [],
+      connections: {},
+      settings: {},
+    }),
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.detail || "Failed to create workflow");
+  }
+
+  return data;
+}
+
+export async function fetchSummary() {
+  const response = await fetch(`${API_URL}/automation/insights/summary`);
+  const insights = await response.json();
+
+  if (!response.ok) {
+    throw new Error(JSON.stringify(error.detail));
+  }
+
+  return insights;
+}
+
+export async function fetchDuplicateWorkflow(workflow) {
+  try {
+    const response = await fetch(`${API_URL}/automation/workflows/duplicate`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(workflow),
+    });
+
+    if (!response.ok) {
+      throw new Error(await response.text());
+    }
+  } catch (error) {
+    throw error;
+  }
+}
+
+export async function fetchDeleteWorkflow(workflowId) {
+  try {
+    const response = await fetch(`${API_URL}/automation/workflows/delete/${workflowId}`, {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+      },
+    });
+    if (!response.ok) {
+      throw new Error(await response.text());
+    }
+  } catch (error) {
+    throw error;
+  }
+}
+
+export async function fetchPublishWorkflow(workflowId) {
+  try {
+    const response = await fetch(`${API_URL}/automation/workflows/publish/${workflowId}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+    });
+    if (!response.ok) {
+      throw new Error(await response.text());
+    }
+  } catch (error) {
+    throw error;
+  }
+}
+
+export async function fetchUnpublishWorkflow(workflowId) {
+  try {
+    const response = await fetch(`${API_URL}/automation/workflows/unpublish/${workflowId}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+    });
+    if (!response.ok) {
+      throw new Error(await response.text());
+    }
+  } catch (error) {
+    throw error;
+  }
+}

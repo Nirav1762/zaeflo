@@ -1,13 +1,189 @@
 import React from "react";
 import { useState } from "react";
+import { toast } from "react-toastify";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { fetchWorkflows, fetchSummary, fetchDuplicateWorkflow, fetchDeleteWorkflow, fetchPublishWorkflow, fetchUnpublishWorkflow, fetchCreateWorkflow } from "../../api/automation";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../components/shadcn/tooltip";
+import { Button } from "@/components/shadcn/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/shadcn/dropdown-menu";
+
 import WorkflowEditor from "../../components/WorkflowEditor";
-import { getWorkflows } from "../../api/automation";
+import CustomToast from "../../components/CustomToast";
 
 function Automation() {
+  const { data: workflows, isLoading: workflowsLoading, isError: workflowsError } = useQuery({ queryKey: ["workflows"], queryFn: fetchWorkflows });
+  const { data: summary, isLoading: summaryLoading, isError: summaryError } = useQuery({ queryKey: ["summary"], queryFn: fetchSummary });
+
   const [activePath, setActivePath] = useState("workflow");
+  const [deleteWorkflowModal, setDeleteWorkflowModal] = useState(null);
+
+  const queryClient = useQueryClient();
+
+  if (workflowsLoading) {
+    return <div className="h-108"></div>;
+  }
+  if (workflowsError) {
+    return (
+      <div className="dashboard-error flex h-full my-auto items-center justify-center">
+        <p className="text-secondary text-sm">Failed to load workflows. Please try again.</p>
+      </div>
+    );
+  }
+  if (summaryLoading) {
+    return <div className="h-108"></div>;
+  }
+  if (summaryError) {
+    return (
+      <div className="dashboard-error flex h-full my-auto items-center justify-center">
+        <p className="text-secondary text-sm">Failed to load data. Please try again.</p>
+      </div>
+    );
+  }
+
+  function timeAgo(timestamp) {
+    const date = new Date(timestamp);
+    const now = new Date();
+
+    const seconds = Math.floor((now - date) / 1000);
+    if (seconds < 60) {
+      return `${seconds}s ago`;
+    }
+
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) {
+      return `${minutes} min${minutes !== 1 ? "s" : ""} ago`;
+    }
+
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) {
+      return `${hours} hour${hours !== 1 ? "s" : ""} ago`;
+    }
+
+    const days = Math.floor(hours / 24);
+    if (days < 7) {
+      return `${days} day${days !== 1 ? "s" : ""} ago`;
+    }
+
+    const weeks = Math.floor(days / 7);
+    if (weeks < 4) {
+      return `${weeks} week${weeks !== 1 ? "s" : ""} ago`;
+    }
+
+    const months = Math.floor(days / 30);
+    if (months < 12) {
+      return `${months} month${months !== 1 ? "s" : ""} ago`;
+    }
+
+    const years = Math.floor(days / 365);
+    return `${years} year${years !== 1 ? "s" : ""} ago`;
+  }
+
+  function timeOn(timestamp) {
+    const formatted = new Date(timestamp).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "long",
+    });
+    return formatted;
+  }
+
+  function uniqueCredentialsUsed(nodes) {
+    const credentialIds = nodes.filter((node) => node.credentials).flatMap((node) => Object.values(node.credentials).map((credential) => credential.id));
+
+    return [...new Set(credentialIds)].length;
+  }
+
+  async function duplicateWorkflow(workflow) {
+    try {
+      const { id, createdAt, updatedAt, versionId, activeVersion, activeVersionId, active, ...workflowData } = workflow;
+      await fetchDuplicateWorkflow(workflow);
+      await queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      toast(<CustomToast type={"success"} title="Workflow Duplicated" message="Workflow duplicated successfully." />);
+    } catch {
+      toast(<CustomToast type={"failed"} title="Workflow Duplicate Failed" message="Workflow could not be duplicated. Please try again." />);
+    }
+  }
+
+  async function deleteWorkflow(workflowId) {
+    try {
+      await fetchDeleteWorkflow(workflowId);
+      await queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      toast(<CustomToast type={"success"} title="Workflow Deleted" message="Workflow deleted successfully." />);
+    } catch {
+      toast(<CustomToast type={"failed"} title="Workflow Delete Failed" message="Workflow could not be deleted. Please try again." />);
+    }
+  }
+
+  async function publishWorkflow(workflowId) {
+    try {
+      await fetchPublishWorkflow(workflowId);
+      await queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      toast(<CustomToast type={"success"} title="Workflow Published" message="Workflow published successfully." />);
+    } catch {
+      toast(<CustomToast type={"failed"} title="Workflow Publish Failed" message="Workflow could not be published. Please try again." />);
+    }
+  }
+
+  async function unpublishWorkflow(workflowId) {
+    try {
+      await fetchUnpublishWorkflow(workflowId);
+      await queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      toast(<CustomToast type={"success"} title="Workflow Unpublished" message="Workflow unpublished successfully." />);
+    } catch {
+      toast(<CustomToast type={"failed"} title="Workflow Unpublish Failed" message="Workflow could not be unpublished. Please try again." />);
+    }
+  }
+
+  async function createWorkflow() {
+    try {
+      const workflow = await fetchCreateWorkflow();
+      await queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      toast(<CustomToast type={"success"} title="Workflow Created" message="Workflow created successfully." />);
+    } catch (error) {
+      toast(<CustomToast type={"failed"} title="Workflow Creation Failed" message="Workflow could not be created. Please try again." />);
+    }
+  }
+
   return (
     <div>
-      <div className="border-b border-component-border mb-2.75">
+      {deleteWorkflowModal != null && (
+        <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
+          <div className="w-full h-full flex justify-center items-center">
+            <div onClick={(e) => e.stopPropagation()} className="bg-component-bg max-w-100 border border-component-border rounded-xl overflow-hidden">
+              <div className="py-4 px-3 border-b border-component-border">
+                <h3 className="font-bold text-primary text-[16px] mb-1">Are you absolutely sure?</h3>
+                <p className="text-secondary text-[13px]">This action cannot be undone. This will permanently delete the workflow from our servers.</p>
+              </div>
+              <div className="py-4 px-3 flex gap-x-2 justify-end">
+                <button onClick={() => setDeleteWorkflowModal(null)} className="text-sm! bg-red-bg p-2 text-theme-red font-bold rounded-md cursor-pointer">
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    deleteWorkflow(deleteWorkflowModal), setDeleteWorkflowModal(null);
+                  }}
+                  className="text-sm! bg-green-bg p-2 text-theme-green font-bold rounded-md cursor-pointer"
+                >
+                  Proceed
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {activePath == "workflow" && (
+        <div className="flex items-end justify-between">
+          <div className="flex pl-1 gap-x-1">
+            <p className="text-secondary text-[11px]">
+              {workflows.filter((workflow) => workflow.active == true).length} active {workflows.filter((workflow) => workflow.active == true).length > 1 ? "workflows" : "workflow"} out of {workflows.length} {workflows.length > 1 ? "workflows" : "workflow"}
+            </p>
+          </div>
+          <button onClick={() => createWorkflow()} className="py-2 px-3 bg-violet-bg text-white rounded-lg font-medium flex items-center gap-x-1">
+            <span className="material-symbols-outlined text-[14px]!">edit</span>
+            <span className="text-[12px] leading-none">Create Workflow</span>
+          </button>
+        </div>
+      )}
+      <div className="border-b border-component-border mb-3.75">
         <nav className="flex items-center">
           <button onClick={() => setActivePath("workflow")} className="px-3 py-2.75 flex gap-x-1.75 items-center relative">
             <span className={`material-symbols-outlined text-[14px]! font-medium! ${activePath == "workflow" ? "text-theme-purple" : "text-secondary"}`}>conversion_path</span>
@@ -26,26 +202,100 @@ function Automation() {
           </button>
         </nav>
       </div>
-      <div className="grid grid-cols-4 gap-x-3.75 mb-2.75">
-        <div className="p-3.75 rounded-[12px] bg-component-bg border border-component-border">
+      <div className="grid grid-cols-4 gap-x-3.75 mb-3.75">
+        <div className="p-3.75 rounded-[12px] bg-component-bg border border-component-border relative">
           <p className="text-secondary font-medium text-sm mb-2">Active Workflows</p>
-          <p className="text-theme-green leading-none text-lg font-bold">6</p>
+          <p className="text-primary leading-none text-lg font-bold">{workflows.filter((workflow) => workflow.active == true).length}</p>
+          <div className="bg-green-bg p-2 rounded-md w-fit absolute top-2 right-2 flex items-center justify-center">
+            <span className="material-symbols-outlined leading-none text-[12px]! text-theme-green">toggle_on</span>
+          </div>
         </div>
-        <div className="p-3.75 rounded-[12px] bg-component-bg border border-component-border">
+        <div className="p-3.75 rounded-[12px] bg-component-bg border border-component-border relative">
           <p className="text-secondary font-medium text-sm mb-2">Paused Workflows</p>
-          <p className="text-theme-orange leading-none text-lg font-bold">2</p>
+          <p className="text-primary leading-none text-lg font-bold">{workflows.filter((workflow) => workflow.active == false).length}</p>
+          <div className="bg-orange-bg p-2 rounded-md w-fit absolute top-2 right-2 flex items-center justify-center">
+            <span className="material-symbols-outlined leading-none text-[12px]! text-theme-orange">hourglass_pause</span>
+          </div>
         </div>
-        <div className="p-3.75 rounded-[12px] bg-component-bg border border-component-border">
+        <div className="p-3.75 rounded-[12px] bg-component-bg border border-component-border relative">
           <p className="text-secondary font-medium text-sm mb-2">Prod. Executions</p>
-          <p className="text-theme-purple leading-none text-lg font-bold">10223123134</p>
+          <p className="text-primary leading-none text-lg font-bold">{summary.total.value}</p>
+          <div className="bg-purple-bg p-2 rounded-md w-fit absolute top-2 right-2 flex items-center justify-center">
+            <span className="material-symbols-outlined leading-none text-[12px]! text-theme-purple">recenter</span>
+          </div>
         </div>
-        <div className="p-3.75 rounded-[12px] bg-component-bg border border-component-border">
+        <div className="p-3.75 rounded-[12px] bg-component-bg border border-component-border relative">
           <p className="text-secondary font-medium text-sm mb-2">Failed Prod. Executions</p>
-          <p className="text-theme-red leading-none text-lg font-bold">3</p>
+          <p className="text-primary leading-none text-lg font-bold">{summary.failed.value}</p>
+          <div className="bg-red-bg p-2 rounded-md w-fit absolute top-2 right-2 flex items-center justify-center">
+            <span className="material-symbols-outlined leading-none text-[12px]! text-theme-red">error</span>
+          </div>
         </div>
       </div>
       <div className="flex flex-col gap-y-2">
-        <div className="p-6.5 rounded-lg bg-component-bg"></div>
+        {workflows
+          .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
+          .map((workflow) => (
+            <div key={workflow.id} className="p-4 rounded-[12px] bg-component-bg border border-component-border cursor-pointer flex gap-x-2 items-center justify-between">
+              <div className="flex items-center gap-x-4">
+                <div className={`${workflow.active == true ? "bg-green-bg" : "bg-orange-bg"} flex w-9 h-9 relative items-center rounded-lg`}>
+                  <span className={`material-symbols-outlined text-[20px]! ${workflow.active == true ? "text-theme-green" : "text-theme-orange"} absolute top-1/2 left-1/2 -translate-1/2`}>{workflow.active == true ? "play_arrow" : "pause"}</span>
+                </div>
+                <div>
+                  <div className="flex items-center mb-1 gap-x-1.75">
+                    <p className="text-sm font-semibold text-primary">{workflow.name}</p>
+                    <div className={`${workflow.active == true ? "bg-green-bg text-theme-green" : "bg-orange-bg text-theme-orange"} text-[10px] font-semibold leading-none py-1.5 px-2.5 rounded-sm`}>{workflow.active == true ? "Active" : "Paused"}</div>
+                  </div>
+                  <p className="text-[12px] text-secondary">{`Last updated ${timeAgo(workflow.updatedAt)} | Created ${timeOn(workflow.createdAt)}`}</p>
+                </div>
+              </div>
+              <div className="flex gap-x-3 items-center">
+                <Tooltip>
+                  <TooltipTrigger className="bg-button-bg h-fit py-1 px-2 flex items-center gap-x-2 rounded-sm">
+                    <p className="material-symbols-outlined text-[14px]! leading-none! text-secondary">link_2</p>
+                    <p className="text-secondary text-center font-bold leading-none! text-[12px]">{uniqueCredentialsUsed(workflow.nodes)}</p>
+                  </TooltipTrigger>
+                  <TooltipContent>Integrations</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger className="bg-button-bg  h-fit py-1 px-2 flex items-center gap-x-2 rounded-sm">
+                    <p className="material-symbols-outlined text-[14px]! leading-none! text-secondary">steps</p>
+                    <p className="text-secondary text-center font-bold leading-none! text-[12px]">{workflow.nodes.length}</p>
+                  </TooltipTrigger>
+                  <TooltipContent>Steps</TooltipContent>
+                </Tooltip>
+                <DropdownMenu onClick={(e) => e.stopPropagation()}>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button variant="action" size="icon" className="h-fit bg-transparent flex items-center gap-x-2 rounded-sm">
+                        <span className="material-symbols-outlined text-[17px]! leading-none! text-secondary">more_horiz</span>
+                        <span className="sr-only leading-none!">Open menu</span>
+                      </Button>
+                    }
+                  />
+                  <DropdownMenuContent align="end" className="hover:cursor-pointer">
+                    <DropdownMenuItem className="hover:cursor-pointer">Open</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => duplicateWorkflow(workflow)} className="hover:cursor-pointer">
+                      Duplicate
+                    </DropdownMenuItem>
+                    {workflow.active == true ? (
+                      <DropdownMenuItem onClick={() => unpublishWorkflow(workflow.id)} className="hover:cursor-pointer">
+                        Unpublish
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem onClick={() => publishWorkflow(workflow.id)} className="hover:cursor-pointer">
+                        Publish
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => setDeleteWorkflowModal(workflow.id)} className="hover:cursor-pointer" variant="destructive">
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+          ))}
       </div>
     </div>
   );

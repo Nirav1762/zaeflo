@@ -1,32 +1,28 @@
 
-from fastapi import APIRouter, HTTPException
+from fastapi import Body, APIRouter, HTTPException
 import httpx
 import os
 
 router = APIRouter(prefix="/automation", tags=["Automation"])
+api_key = os.getenv("N8N_KEY")
+n8n_url = os.getenv("N8N_URL")
 
-N8N_URL = "https://ground-headlock-bogus.ngrok-free.dev"
-
-@router.get("/")
-async def get_workflows():
-
-    api_key = os.getenv("N8N_KEY")
-    project_id = os.getenv("PROJECT_ID")
-
+@router.get("/workflows")
+async def getWorkflows():
     if not api_key:
         raise HTTPException(500, "N8N_KEY missing")
+
+    if not n8n_url:
+        raise HTTPException(500, "N8N_URL missing")
 
     async with httpx.AsyncClient(timeout=30) as client:
 
         response = await client.get(
-            f"{N8N_URL}/api/v1/projects/{project_id}/folders",
+            f"{n8n_url}/api/v1/workflows",
             headers={
                 "X-N8N-API-KEY": api_key
             }
         )
-
-        print("STATUS:", response.status_code)
-        print("BODY:", response.text)
 
         if response.status_code != 200:
             raise HTTPException(
@@ -38,3 +34,213 @@ async def get_workflows():
             )
 
         return response.json()
+    
+@router.post("/workflows")
+async def createWorkflow(workflow: dict = Body(...)):
+
+    if not api_key:
+        raise HTTPException(500, "N8N_KEY missing")
+
+    if not n8n_url:
+        raise HTTPException(500, "N8N_URL missing")
+
+    headers = {
+        "X-N8N-API-KEY": api_key,
+        "Content-Type": "application/json"
+    }
+
+    async with httpx.AsyncClient(timeout=30) as client:
+
+        # Get existing workflows
+        response = await client.get(
+            f"{n8n_url}/api/v1/workflows",
+            headers=headers
+        )
+
+        if response.status_code != 200:
+            raise HTTPException(502, response.text)
+
+        existing_workflows = response.json().get("data", [])
+
+        # Generate next workflow name
+        existing_names = {
+            item["name"] for item in existing_workflows
+        }
+
+        name = "My workflow"
+        counter = 1
+
+        while name in existing_names:
+            name = f"My workflow {counter}"
+            counter += 1
+
+        # Create workflow
+        workflow_data = {
+            "name": name,
+            "nodes": workflow.get("nodes", []),
+            "connections": workflow.get("connections", {}),
+            "settings": workflow.get("settings", {})
+        }
+
+        response = await client.post(
+            f"{n8n_url}/api/v1/workflows",
+            headers=headers,
+            json=workflow_data
+        )
+
+        if response.status_code not in (200, 201):
+            raise HTTPException(502, response.text)
+
+        return response.json() 
+    
+@router.get("/insights/summary")
+async def getInsights():
+    if not api_key:
+        raise HTTPException(500, "N8N_KEY missing")
+
+    if not n8n_url:
+        raise HTTPException(500, "N8N_URL missing")
+
+    async with httpx.AsyncClient(timeout=30) as client:
+
+        response = await client.get(
+            f"{n8n_url}/api/v1/insights/summary",
+            headers={
+                "X-N8N-API-KEY": api_key
+            }
+        )
+
+        if response.status_code != 200:
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "n8n_status": response.status_code,
+                    "message": response.text
+                }
+            )
+
+        return response.json()
+
+@router.post("/workflows/duplicate")
+async def duplicateWorkflow(workflow: dict = Body(...)):
+    if not api_key:
+        raise HTTPException(500, "N8N_KEY missing")
+
+    if not n8n_url:
+        raise HTTPException(500, "N8N_URL missing")
+
+    workflow_data = {
+        "name": f"{workflow['name']} copy",
+        "nodes": workflow["nodes"],
+        "connections": workflow["connections"],
+        "settings": workflow.get("settings", {})
+    }
+
+    async with httpx.AsyncClient(timeout=30) as client:
+
+        response = await client.post(
+            f"{n8n_url}/api/v1/workflows",
+            headers={
+                "X-N8N-API-KEY": api_key,
+                "Content-Type": "application/json"
+            },
+            json=workflow_data
+        )
+
+        if response.status_code not in (200, 201):
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "n8n_status": response.status_code,
+                    "message": response.text
+                }
+            )
+
+        return response.json()
+
+@router.delete("/workflows/delete/{workflowId}")
+async def deleteWorkflow(workflowId: str):
+    if not api_key:
+        raise HTTPException(500, "N8N_KEY missing")
+
+    if not n8n_url:
+        raise HTTPException(500, "N8N_URL missing")
+
+    async with httpx.AsyncClient(timeout=30) as client:
+        response = await client.delete(
+            f"{n8n_url}/api/v1/workflows/{workflowId}",
+            headers={
+                "X-N8N-API-KEY": api_key,
+                "Content-Type": "application/json"
+            }
+        )
+
+        if response.status_code != 200:
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "n8n_status": response.status_code,
+                    "message": response.text
+                }
+            )
+
+        return response.json()
+    
+@router.post("/workflows/publish/{workflowId}")
+async def publishWorkflow(workflowId: str):
+    if not api_key:
+        raise HTTPException(500, "N8N_KEY missing")
+
+    if not n8n_url:
+        raise HTTPException(500, "N8N_URL missing")
+
+    async with httpx.AsyncClient(timeout=30) as client:
+
+        response = await client.post(
+            f"{n8n_url}/api/v1/workflows/{workflowId}/publish",
+            headers={
+                "X-N8N-API-KEY": api_key,
+                "Content-Type": "application/json"
+            }
+        )
+
+        if response.status_code not in (200, 201):
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "n8n_status": response.status_code,
+                    "message": response.text
+                }
+            )
+
+        return response.json()
+    
+@router.post("/workflows/unpublish/{workflowId}")
+async def unpublishWorkflow(workflowId: str):
+    if not api_key:
+        raise HTTPException(500, "N8N_KEY missing")
+
+    if not n8n_url:
+        raise HTTPException(500, "N8N_URL missing")
+
+    async with httpx.AsyncClient(timeout=30) as client:
+
+        response = await client.post(
+            f"{n8n_url}/api/v1/workflows/{workflowId}/unpublish",
+            headers={
+                "X-N8N-API-KEY": api_key,
+                "Content-Type": "application/json"
+            }
+        )
+
+        if response.status_code not in (200, 201):
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "n8n_status": response.status_code,
+                    "message": response.text
+                }
+            )
+
+        return response.json()
+    
