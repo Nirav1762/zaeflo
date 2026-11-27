@@ -2,7 +2,7 @@ import React from "react";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { fetchWorkflows, fetchSummary, fetchDuplicateWorkflow, fetchDeleteWorkflow, fetchPublishWorkflow, fetchUnpublishWorkflow, fetchCreateWorkflow } from "../../api/automation";
+import { fetchWorkflows, fetchSummary, fetchDuplicateWorkflow, fetchDeleteWorkflow, fetchPublishWorkflow, fetchUnpublishWorkflow, fetchCreateWorkflow, fetchRenameWorkflow } from "../../api/automation";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../components/shadcn/tooltip";
 import { Button } from "@/components/shadcn/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/shadcn/dropdown-menu";
@@ -16,29 +16,11 @@ function Automation() {
 
   const [activePath, setActivePath] = useState("workflow");
   const [deleteWorkflowModal, setDeleteWorkflowModal] = useState(null);
+  const [renameWorkflow, setRenameWorkflow] = useState([null, ""]);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   const queryClient = useQueryClient();
-
-  if (workflowsLoading) {
-    return <div className="h-108"></div>;
-  }
-  if (workflowsError) {
-    return (
-      <div className="dashboard-error flex h-full my-auto items-center justify-center">
-        <p className="text-secondary text-sm">Failed to load workflows. Please try again.</p>
-      </div>
-    );
-  }
-  if (summaryLoading) {
-    return <div className="h-108"></div>;
-  }
-  if (summaryError) {
-    return (
-      <div className="dashboard-error flex h-full my-auto items-center justify-center">
-        <p className="text-secondary text-sm">Failed to load data. Please try again.</p>
-      </div>
-    );
-  }
 
   function timeAgo(timestamp) {
     const date = new Date(timestamp);
@@ -94,53 +76,102 @@ function Automation() {
 
   async function duplicateWorkflow(workflow) {
     try {
+      setIsLoading(true);
       const { id, createdAt, updatedAt, versionId, activeVersion, activeVersionId, active, ...workflowData } = workflow;
       await fetchDuplicateWorkflow(workflow);
       await queryClient.invalidateQueries({ queryKey: ["workflows"] });
       toast(<CustomToast type={"success"} title="Workflow Duplicated" message="Workflow duplicated successfully." />);
     } catch {
       toast(<CustomToast type={"failed"} title="Workflow Duplicate Failed" message="Workflow could not be duplicated. Please try again." />);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function handleRenameWorkflow(workflowId, name) {
+    if (!name.trim() || isRenaming) return;
+
+    try {
+      setIsRenaming(true);
+      await fetchRenameWorkflow(workflowId, name.trim());
+      await queryClient.invalidateQueries({
+        queryKey: ["workflows"],
+      });
+      toast(<CustomToast type="success" title="Workflow Renamed" message="Workflow renamed successfully." />);
+    } catch (error) {
+      console.error(error);
+      toast(<CustomToast type="failed" title="Workflow Rename Failed" message="Workflow could not be renamed. Please try again." />);
+    } finally {
+      setIsRenaming(false);
+      setRenameWorkflow([null, ""]);
     }
   }
 
   async function deleteWorkflow(workflowId) {
     try {
+      setIsLoading(true);
       await fetchDeleteWorkflow(workflowId);
       await queryClient.invalidateQueries({ queryKey: ["workflows"] });
       toast(<CustomToast type={"success"} title="Workflow Deleted" message="Workflow deleted successfully." />);
     } catch {
       toast(<CustomToast type={"failed"} title="Workflow Delete Failed" message="Workflow could not be deleted. Please try again." />);
+    } finally {
+      setIsLoading(false);
     }
   }
 
   async function publishWorkflow(workflowId) {
     try {
+      setIsLoading(true);
       await fetchPublishWorkflow(workflowId);
       await queryClient.invalidateQueries({ queryKey: ["workflows"] });
       toast(<CustomToast type={"success"} title="Workflow Published" message="Workflow published successfully." />);
     } catch {
       toast(<CustomToast type={"failed"} title="Workflow Publish Failed" message="Workflow could not be published. Please try again." />);
+    } finally {
+      setIsLoading(false);
     }
   }
 
   async function unpublishWorkflow(workflowId) {
     try {
+      setIsLoading(true);
       await fetchUnpublishWorkflow(workflowId);
       await queryClient.invalidateQueries({ queryKey: ["workflows"] });
       toast(<CustomToast type={"success"} title="Workflow Unpublished" message="Workflow unpublished successfully." />);
     } catch {
       toast(<CustomToast type={"failed"} title="Workflow Unpublish Failed" message="Workflow could not be unpublished. Please try again." />);
+    } finally {
+      setIsLoading(false);
     }
   }
 
   async function createWorkflow() {
     try {
+      setIsLoading(true);
       const workflow = await fetchCreateWorkflow();
       await queryClient.invalidateQueries({ queryKey: ["workflows"] });
       toast(<CustomToast type={"success"} title="Workflow Created" message="Workflow created successfully." />);
     } catch (error) {
       toast(<CustomToast type={"failed"} title="Workflow Creation Failed" message="Workflow could not be created. Please try again." />);
+    } finally {
+      setIsLoading(false);
     }
+  }
+
+  if (workflowsLoading || summaryLoading) {
+    return (
+      <div className="absolute top-1/2 left-1/2 -translate-1/2">
+        <span className="material-symbols-outlined animate-spin text-[40px]! text-theme-purple font-bold!">progress_activity</span>
+      </div>
+    );
+  }
+  if (workflowsError || summaryError) {
+    return (
+      <div className="dashboard-error flex h-full my-auto items-center justify-center">
+        <p className="text-secondary text-sm">Failed to load data. Please try again.</p>
+      </div>
+    );
   }
 
   return (
@@ -148,7 +179,7 @@ function Automation() {
       {deleteWorkflowModal != null && (
         <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
           <div className="w-full h-full flex justify-center items-center">
-            <div onClick={(e) => e.stopPropagation()} className="bg-component-bg max-w-100 border border-component-border rounded-xl overflow-hidden">
+            <div onClick={(e) => e.stopPropagation()} className="bg-component-bg max-w-100 border border-component-border rounded-xl overflow-hidden shadow-theme-shadow">
               <div className="py-4 px-3 border-b border-component-border">
                 <h3 className="font-bold text-primary text-[16px] mb-1">Are you absolutely sure?</h3>
                 <p className="text-secondary text-[13px]">This action cannot be undone. This will permanently delete the workflow from our servers.</p>
@@ -170,6 +201,14 @@ function Automation() {
           </div>
         </div>
       )}
+      {isLoading && (
+        <div>
+          <div className="fixed w-screen h-screen top-0 left-0 backdrop-blur-xs z-999999"></div>
+          <div className="absolute top-1/2 left-1/2 -translate-1/2 z-9999999">
+            <span className="material-symbols-outlined animate-spin text-[40px]! text-theme-purple font-bold!">progress_activity</span>
+          </div>
+        </div>
+      )}
       {activePath == "workflow" && (
         <div className="flex items-end justify-between">
           <div className="flex pl-1 gap-x-1">
@@ -185,7 +224,7 @@ function Automation() {
       )}
       <div className="border-b border-component-border mb-3.75">
         <nav className="flex items-center">
-          <button onClick={() => setActivePath("workflow")} className="px-3 py-2.75 flex gap-x-1.75 items-center relative">
+          <button onClick={() => setActivePath("workflow")} className="pr-3 py-2.75 flex gap-x-1.75 items-center relative">
             <span className={`material-symbols-outlined text-[14px]! font-medium! ${activePath == "workflow" ? "text-theme-purple" : "text-secondary"}`}>conversion_path</span>
             <p className={`text-sm font-medium ${activePath == "workflow" ? "text-theme-purple" : "text-secondary"}`}>Workflows</p>
             {activePath == "workflow" && <div className="absolute -bottom-0.5 left-0 w-full border-b-2 border-theme-purple"></div>}
@@ -195,7 +234,7 @@ function Automation() {
             <p className={`text-sm font-medium ${activePath == "integration" ? "text-theme-purple" : "text-secondary"}`}>Integrations</p>
             {activePath == "integration" && <div className="absolute -bottom-0.5 left-0 w-full border-b-2 border-theme-purple"></div>}
           </button>
-          <button onClick={() => setActivePath("data-table")} className="px-3 py-2.75 flex gap-x-1.75 items-center relative">
+          <button onClick={() => setActivePath("data-table")} className="pl-3 py-2.75 flex gap-x-1.75 items-center relative">
             <span className={`material-symbols-outlined text-[14px]! font-medium! ${activePath == "data-table" ? "text-theme-purple" : "text-secondary"}`}>database</span>
             <p className={`text-sm font-medium ${activePath == "data-table" ? "text-theme-purple" : "text-secondary"}`}>Data Tables</p>
             {activePath == "data-table" && <div className="absolute -bottom-0.5 left-0 w-full border-b-2 border-theme-purple"></div>}
@@ -243,7 +282,46 @@ function Automation() {
                 </div>
                 <div>
                   <div className="flex items-center mb-1 gap-x-1.75">
-                    <p className="text-sm font-semibold text-primary">{workflow.name}</p>
+                    {renameWorkflow[0] === workflow.id ? (
+                      <div className="flex items-center gap-x-2" onClick={(e) => e.stopPropagation()}>
+                        <div className="relative">
+                          <input
+                            type="text"
+                            value={renameWorkflow[1]}
+                            autoFocus
+                            disabled={isRenaming}
+                            onChange={(e) => setRenameWorkflow([workflow.id, e.target.value])}
+                            onBlur={() => {
+                              if (!isRenaming) {
+                                if (renameWorkflow[1].trim()) {
+                                  handleRenameWorkflow(workflow.id, renameWorkflow[1]);
+                                } else {
+                                  setRenameWorkflow([null, ""]);
+                                }
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleRenameWorkflow(workflow.id, renameWorkflow[1]);
+                              }
+
+                              if (e.key === "Escape" && !isRenaming) {
+                                setRenameWorkflow([null, ""]);
+                              }
+                            }}
+                            className="text-sm! font-semibold! text-primary! bg-transparent border-none outline-none ring-0 focus:ring-0 focus:outline-none p-0 m-0 w-fit field-sizing-content relative"
+                          />
+
+                          <div className="absolute bottom-0 left-0 w-full h-1 border-b border-dotted border-primary" />
+                        </div>
+
+                        {isRenaming && <span className="material-symbols-outlined animate-spin text-[14px]! text-secondary">progress_activity</span>}
+                      </div>
+                    ) : (
+                      <p className="text-sm font-semibold text-primary">{workflow.name}</p>
+                    )}
+
                     <div className={`${workflow.active == true ? "bg-green-bg text-theme-green" : "bg-orange-bg text-theme-orange"} text-[10px] font-semibold leading-none py-1.5 px-2.5 rounded-sm`}>{workflow.active == true ? "Active" : "Paused"}</div>
                   </div>
                   <p className="text-[12px] text-secondary">{`Last updated ${timeAgo(workflow.updatedAt)} | Created ${timeOn(workflow.createdAt)}`}</p>
@@ -275,6 +353,9 @@ function Automation() {
                   />
                   <DropdownMenuContent align="end" className="hover:cursor-pointer">
                     <DropdownMenuItem className="hover:cursor-pointer">Open</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setRenameWorkflow([workflow.id, workflow.name])} className="hover:cursor-pointer">
+                      Rename
+                    </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => duplicateWorkflow(workflow)} className="hover:cursor-pointer">
                       Duplicate
                     </DropdownMenuItem>

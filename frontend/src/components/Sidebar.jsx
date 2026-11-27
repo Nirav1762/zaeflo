@@ -1,6 +1,8 @@
 import React from "react";
 import { sidebarLinks } from "../data/sidebarLinks";
 import { NavLink } from "react-router-dom";
+import { SidebarOpen } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./shadcn/tooltip";
 
 const Sidebar = ({ sideBarOpen, setSideBarOpen, isMobile }) => {
   return (
@@ -34,13 +36,25 @@ const Sidebar = ({ sideBarOpen, setSideBarOpen, isMobile }) => {
                 <ul>
                   {sidebarLinks.map((link) => (
                     <li key={link.id} className="not-last:mb-1">
-                      <NavLink to={link.linkTo} className={({ isActive }) => `transition-all duration-300 ease-in-out ${sideBarOpen ? "p-2" : "p-1.75"} flex items-center gap-x-2.5 rounded-lg ${isActive ? "bg-violet-bg *:text-white! *:font-semibold" : "bg-none *:text-primary! hover:bg-hover-bg"}`}>
-                        <span className="material-symbols-outlined">{link.icon}</span>
-                        <span className={`text-sm leading-none ${sideBarOpen ? "" : "hidden"}`}>{link.text}</span>
-                      </NavLink>
+                      {sideBarOpen ? (
+                        <NavLink to={link.linkTo} className={({ isActive }) => `transition-all duration-300 ease-in-out p-2 flex items-center gap-x-2.5 rounded-lg ${isActive ? "bg-violet-bg *:text-white! *:font-semibold" : "bg-none *:text-primary! hover:bg-hover-bg"}`}>
+                          <span className="material-symbols-outlined">{link.icon}</span>
+                          <span className="text-sm leading-none">{link.text}</span>
+                        </NavLink>
+                      ) : (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <NavLink to={link.linkTo} className={({ isActive }) => `transition-all duration-300 ease-in-out p-2 flex items-center justify-center rounded-lg ${isActive ? "bg-violet-bg *:text-white! *:font-semibold" : "bg-none *:text-primary! hover:bg-hover-bg"}`}>
+                              <span className="material-symbols-outlined">{link.icon}</span>
+                            </NavLink>
+                          </TooltipTrigger>
+                          <TooltipContent side="right" sideOffset={8}>
+                            {link.text}
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
                     </li>
                   ))}
-                  <li></li>
                 </ul>
               </nav>
             </div>

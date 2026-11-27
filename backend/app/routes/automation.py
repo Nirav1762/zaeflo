@@ -129,7 +129,7 @@ async def duplicateWorkflow(workflow: dict = Body(...)):
     if not n8n_url:
         raise HTTPException(500, "N8N_URL missing")
 
-    workflow_data = {
+    workflowData = {
         "name": f"{workflow['name']} copy",
         "nodes": workflow["nodes"],
         "connections": workflow["connections"],
@@ -144,7 +144,7 @@ async def duplicateWorkflow(workflow: dict = Body(...)):
                 "X-N8N-API-KEY": api_key,
                 "Content-Type": "application/json"
             },
-            json=workflow_data
+            json=workflowData
         )
 
         if response.status_code not in (200, 201):
@@ -243,4 +243,63 @@ async def unpublishWorkflow(workflowId: str):
             )
 
         return response.json()
-    
+
+@router.put("/workflows/rename/{workflowId}")
+async def renameWorkflow(workflowId: str, workflow: dict = Body(...)):
+    if not api_key:
+        raise HTTPException(500, "N8N_KEY missing")
+
+    if not n8n_url:
+        raise HTTPException(500, "N8N_URL missing")
+
+    name = workflow.get("name")
+
+    if not isinstance(name, str) or not name.strip():
+        raise HTTPException(400, "Workflow name is required")
+
+    async with httpx.AsyncClient(timeout=30) as client:
+        response = await client.get(
+            f"{n8n_url}/api/v1/workflows/{workflowId}",
+            headers={
+                "X-N8N-API-KEY": api_key,
+                "Content-Type": "application/json"
+            }
+        )
+
+        if response.status_code != 200:
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "n8n_status": response.status_code,
+                    "message": response.text
+                }
+            )
+
+        workflowData = response.json()
+
+        update_data = {
+            "name": name.strip(),
+            "nodes": workflowData["nodes"],
+            "connections": workflowData["connections"],
+            "settings": workflowData.get("settings", {})
+        }
+
+        updateResponse = await client.put(
+            f"{n8n_url}/api/v1/workflows/{workflowId}",
+            headers={
+                "X-N8N-API-KEY": api_key,
+                "Content-Type": "application/json"
+            },
+            json=update_data
+        )
+
+        if updateResponse.status_code != 200:
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "n8n_status": updateResponse.status_code,
+                    "message": updateResponse.text
+                }
+            )
+
+        return updateResponse.json()

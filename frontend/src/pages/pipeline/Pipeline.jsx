@@ -233,8 +233,8 @@ export default function Pipeline() {
   const [isSmallHeight, setIsSmallHeight] = useState(() => window.innerHeight < 736);
 
   const { data: userDetail } = useQuery({ queryKey: ["userDetails"], queryFn: fetchUser });
-  const { data: allLeads = EMPTY_ARRAY, isLoading: leadsLoading } = useQuery({ queryKey: ["allLeads"], queryFn: fetchAllLeads });
-  const { data: leadStatuses = EMPTY_ARRAY, isLoading: statusesLoading } = useQuery({ queryKey: ["leadStatuses"], queryFn: fetchLeadStatuses });
+  const { data: allLeads = EMPTY_ARRAY, isLoading: leadsLoading, isError: leadsError } = useQuery({ queryKey: ["allLeads"], queryFn: fetchAllLeads });
+  const { data: leadStatuses = EMPTY_ARRAY, isLoading: statusesLoading, isError: statusError } = useQuery({ queryKey: ["leadStatuses"], queryFn: fetchLeadStatuses });
   const { data: leadSources = EMPTY_ARRAY } = useQuery({ queryKey: ["leadSources"], queryFn: fetchLeadSources });
 
   function allowSave(lead) {
@@ -710,8 +710,15 @@ export default function Pipeline() {
 
   if (leadsLoading || statusesLoading) {
     return (
-      <div className="w-full flex items-center justify-center">
-        <p className="text-secondary text-sm">Loading pipeline...</p>
+      <div className="absolute top-1/2 left-1/2 -translate-1/2">
+        <span className="material-symbols-outlined animate-spin text-[40px]! text-theme-purple font-bold!">progress_activity</span>
+      </div>
+    );
+  }
+  if (leadsError || statusError) {
+    return (
+      <div className="dashboard-error flex h-full my-auto items-center justify-center">
+        <p className="text-secondary text-sm">Failed to load lead data. Please try again.</p>
       </div>
     );
   }
@@ -733,7 +740,7 @@ export default function Pipeline() {
       {viewLead && foundLead && (
         <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs px-5 z-999">
           <div className={`w-full h-full py-10 flex justify-center ${isSmallHeight ? "items-start" : "items-center"}`}>
-            <div onClick={(e) => e.stopPropagation()} className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden overflow-y-auto">
+            <div onClick={(e) => e.stopPropagation()} className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden overflow-y-auto shadow-theme-shadow">
               <div className="p-4 border-b border-component-border">
                 <form className="grid grid-cols-2 gap-x-3 gap-y-4 max-sm:grid-cols-1" onSubmit={(e) => e.preventDefault()}>
                   <div>
@@ -1029,7 +1036,7 @@ export default function Pipeline() {
       {showRevenueModal && (
         <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
           <div className="w-full h-full flex justify-center items-center">
-            <div onClick={(e) => e.stopPropagation()} className="bg-input-bg w-full max-w-130 border border-component-border rounded-xl overflow-hidden">
+            <div onClick={(e) => e.stopPropagation()} className="bg-input-bg w-full max-w-130 border border-component-border rounded-xl overflow-hidden shadow-theme-shadow">
               <div className="py-4 px-3 border-b border-component-border">
                 <h3 className="font-bold text-primary text-[16px] mb-1">Add Revenue</h3>
                 <div className="relative">
@@ -1066,7 +1073,7 @@ export default function Pipeline() {
       {toggleAddLead && (
         <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
           <div className={`w-full h-full py-10 flex justify-center ${isSmallHeight ? "items-start" : "items-center"}`}>
-            <div onClick={(e) => e.stopPropagation()} className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden overflow-y-auto">
+            <div onClick={(e) => e.stopPropagation()} className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden overflow-y-auto shadow-theme-shadow">
               <div className="p-4 border-b border-component-border">
                 <form className="grid grid-cols-2 gap-x-3 gap-y-4 max-sm:grid-cols-1">
                   <div>

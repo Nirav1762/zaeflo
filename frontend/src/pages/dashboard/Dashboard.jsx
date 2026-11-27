@@ -13,18 +13,6 @@ const Dashboard = () => {
   const { data: leadStatuses = [] } = useQuery({ queryKey: ["leadStatuses"], queryFn: fetchLeadStatuses });
   const { data: dashboardData, isLoading: dashboardLoading, isError: dashboardError } = useQuery({ queryKey: ["dashboardData"], queryFn: fetchDashboardData });
 
-  if (dashboardLoading) {
-    return <div className="h-108"></div>;
-  }
-
-  if (dashboardError) {
-    return (
-      <div className="dashboard-error flex h-full my-auto items-center justify-center">
-        <p className="text-secondary text-sm">Failed to load dashboard data. Please try again.</p>
-      </div>
-    );
-  }
-
   const formatYearlyRevenue = (amount, locale, currency) =>
     new Intl.NumberFormat(locale, {
       style: "currency",
@@ -57,6 +45,21 @@ const Dashboard = () => {
 
     return ((repeatBuyers / closedLeads) * 100).toFixed(0);
   };
+
+  if (dashboardLoading) {
+    return (
+      <div className="absolute top-1/2 left-1/2 -translate-1/2">
+        <span className="material-symbols-outlined animate-spin text-[40px]! text-theme-purple font-bold!">progress_activity</span>
+      </div>
+    );
+  }
+  if (dashboardError) {
+    return (
+      <div className="dashboard-error flex h-full my-auto items-center justify-center">
+        <p className="text-secondary text-sm">Failed to load dashboard data. Please try again.</p>
+      </div>
+    );
+  }
 
   return (
     <div>

@@ -44,7 +44,7 @@ const Leads = () => {
   const { data: userDetail } = useQuery({ queryKey: ["userDetails"], queryFn: fetchUser });
   const { data: leadSources = [] } = useQuery({ queryKey: ["leadSources"], queryFn: fetchLeadSources });
   const { data: leadStatuses = [] } = useQuery({ queryKey: ["leadStatuses"], queryFn: fetchLeadStatuses });
-  const { data: allLeads = [] } = useQuery({ queryKey: ["allLeads"], queryFn: fetchAllLeads });
+  const { data: allLeads = [], isLoading: leadsLoading, isError: leadsError } = useQuery({ queryKey: ["allLeads"], queryFn: fetchAllLeads });
 
   const queryClient = useQueryClient();
 
@@ -573,12 +573,28 @@ const Leads = () => {
       window.removeEventListener("click", handleWindowClick);
     };
   }, [viewLead, deleteSelectedLeads, showRevenueModal, toggleAddLead]);
+
+  if (leadsLoading) {
+    return (
+      <div className="absolute top-1/2 left-1/2 -translate-1/2">
+        <span className="material-symbols-outlined animate-spin text-[40px]! text-theme-purple font-bold!">progress_activity</span>
+      </div>
+    );
+  }
+  if (leadsError) {
+    return (
+      <div className="dashboard-error flex h-full my-auto items-center justify-center">
+        <p className="text-secondary text-sm">Failed to load lead data. Please try again.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full h-full flex flex-col gap-3 relative">
       {deleteSelectedLeads[0] == true && (
         <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
           <div className="w-full h-full flex justify-center items-center">
-            <div onClick={(e) => e.stopPropagation()} className="bg-component-bg max-w-100 border border-component-border rounded-xl overflow-hidden">
+            <div onClick={(e) => e.stopPropagation()} className="bg-component-bg max-w-100 border border-component-border rounded-xl overflow-hidden shadow-theme-shadow">
               <div className="py-4 px-3 border-b border-component-border">
                 <h3 className="font-bold text-primary text-[16px] mb-1">Are you absolutely sure?</h3>
                 <p className="text-secondary text-[13px]">This action cannot be undone. This will permanently delete the lead from our servers.</p>
@@ -598,7 +614,7 @@ const Leads = () => {
       {showRevenueModal && (
         <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
           <div className="w-full h-full flex justify-center items-center">
-            <div onClick={(e) => e.stopPropagation()} className="bg-input-bg w-full max-w-130 border border-component-border rounded-xl overflow-hidden">
+            <div onClick={(e) => e.stopPropagation()} className="bg-input-bg w-full max-w-130 border border-component-border rounded-xl overflow-hidden shadow-theme-shadow">
               <div className="py-4 px-3 border-b border-component-border">
                 <h3 className="font-bold text-primary text-[16px] mb-1">Add Revenue</h3>
                 <div className="relative">
@@ -632,7 +648,7 @@ const Leads = () => {
       {toggleAddLead && (
         <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
           <div className={`w-full h-full py-10 flex justify-center ${isSmallHeight ? "items-start" : "items-center"}`}>
-            <div onClick={(e) => e.stopPropagation()} className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden overflow-y-auto">
+            <div onClick={(e) => e.stopPropagation()} className="bg-input-bg relative w-full max-w-150 border border-component-border rounded-xl overflow-hidden overflow-y-auto shadow-theme-shadow">
               <div className="py-8 px-5 border-b border-component-border">
                 {toggleBulkAdd ? (
                   <div className="grid grid-cols-2 gap-x-5 max-md:grid-cols-1 p-2 min-h-60">
@@ -900,7 +916,7 @@ const Leads = () => {
         </div>
       </div>
 
-      <div className="w-full flex-1 min-h-0">
+      <div className="w-full flex-1 min-h-0 shadow-theme-shadow">
         <AgGridReact
           ref={gridRef}
           theme={agGridTheme}

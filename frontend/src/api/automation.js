@@ -44,6 +44,22 @@ export async function fetchSummary() {
   return insights;
 }
 
+export async function fetchRenameWorkflow(workflowId, name) {
+  const response = await fetch(`${API_URL}/automation/workflows/rename/${workflowId}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ name }),
+  });
+
+  if (!response.ok) {
+    throw new Error(await response.text());
+  }
+
+  return response.json();
+}
+
 export async function fetchDuplicateWorkflow(workflow) {
   try {
     const response = await fetch(`${API_URL}/automation/workflows/duplicate`, {
