@@ -2,10 +2,13 @@
 from fastapi import Body, APIRouter, HTTPException
 import httpx
 import os
+import asyncio
 
 router = APIRouter(prefix="/automation", tags=["Automation"])
 api_key = os.getenv("N8N_KEY")
 n8n_url = os.getenv("N8N_URL")
+
+# Workflows
 
 @router.get("/workflows")
 async def getWorkflows():
@@ -303,3 +306,80 @@ async def renameWorkflow(workflowId: str, workflow: dict = Body(...)):
             )
 
         return updateResponse.json()
+
+
+# Integrations
+
+@router.get("/integrations")
+async def getIntegrations():
+    if not api_key:
+        raise HTTPException(500, "N8N_KEY missing")
+
+    if not n8n_url:
+        raise HTTPException(500, "N8N_URL missing")
+
+    headers = {
+        "X-N8N-API-KEY": api_key
+    }
+
+    async with httpx.AsyncClient(timeout=30) as client:
+
+        # 1. Fetch all credentials
+        response = await client.get(
+            f"{n8n_url}/api/v1/credentials",
+            headers=headers
+        )
+
+        if response.status_code != 200:
+            raise HTTPException(
+                status_code=502,
+                detail=response.text
+            )
+
+        credentials = response.json().get("data", [])
+
+        # 2. Test every credential
+        async def testCredential(credential):
+            credential_id = credential["id"]
+
+            try:
+                test_response = await client.post(
+                    f"{n8n_url}/api/v1/credentials/{credential_id}/test",
+                    headers=headers
+                )
+
+                if test_response.status_code != 200:
+                    return {
+                        **credential,
+                        "connected": False,
+                        "status": "error",
+                        "error": test_response.text
+                    }
+
+                result = test_response.json()
+                connected = result.get("status") == "OK"
+
+                return {
+                    **credential,
+                    "connected": connected,
+                    "status": "connected" if connected else "disconnected",
+                    "test_result": result
+                }
+
+            except Exception as e:
+                return {
+                    **credential,
+                    "connected": False,
+                    "status": "error",
+                    "error": str(e)
+                }
+
+        # 3. Run tests concurrently
+        results = await asyncio.gather(
+            *[testCredential(credential) for credential in credentials]
+        )
+
+        return {
+            "total": len(results),
+            "integrations": results
+        }

@@ -8,6 +8,7 @@ import { verifyUser } from "@/api/userDetails";
 import Leads from "@/pages/leads/Leads";
 import Pipeline from "../../pages/pipeline/Pipeline";
 import Automation from "../../pages/automation/Automation";
+import ComingSoon from "../../components/ComingSoon";
 
 async function checkAuth() {
   const valid = await verifyUser();
@@ -39,6 +40,11 @@ export const router = createBrowserRouter([
       { path: "/leads", element: <Leads />, handle: { title: "Leads" } },
       { path: "/pipeline", element: <Pipeline />, handle: { title: "Pipeline" } },
       { path: "/automation", element: <Automation />, handle: { title: "Automation" } },
+      { path: "/invoicing", element: <ComingSoon />, handle: { title: "Invoicing" } },
+      { path: "/settings", element: <ComingSoon />, handle: { title: "Settings" } },
+      { path: "/profile", element: <ComingSoon />, handle: { title: "Profile" } },
+      { path: "/team", element: <ComingSoon />, handle: { title: "Team" } },
+      { path: "/help&support", element: <ComingSoon />, handle: { title: "Help & Support" } },
     ],
   },
 ]);

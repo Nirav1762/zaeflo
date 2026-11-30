@@ -43,7 +43,7 @@ const Sidebar = ({ sideBarOpen, setSideBarOpen, isMobile }) => {
                         </NavLink>
                       ) : (
                         <Tooltip>
-                          <TooltipTrigger asChild>
+                          <TooltipTrigger aschild>
                             <NavLink to={link.linkTo} className={({ isActive }) => `transition-all duration-300 ease-in-out p-2 flex items-center justify-center rounded-lg ${isActive ? "bg-violet-bg *:text-white! *:font-semibold" : "bg-none *:text-primary! hover:bg-hover-bg"}`}>
                               <span className="material-symbols-outlined">{link.icon}</span>
                             </NavLink>

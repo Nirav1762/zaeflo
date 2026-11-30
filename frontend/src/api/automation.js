@@ -1,5 +1,6 @@
 const API_URL = "http://localhost:8000";
 
+// Workflows
 export async function fetchWorkflows() {
   const response = await fetch(`${API_URL}/automation/workflows`);
   const data = await response.json();
@@ -124,4 +125,17 @@ export async function fetchUnpublishWorkflow(workflowId) {
   } catch (error) {
     throw error;
   }
+}
+
+// Integrations
+
+export async function fetchIntegrations() {
+  const response = await fetch(`${API_URL}/automation/integrations`);
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail?.message || JSON.stringify(data.detail) || "Failed to fetch integrations");
+  }
+
+  return data.integrations || [];
 }

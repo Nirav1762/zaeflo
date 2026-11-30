@@ -1,6 +1,7 @@
 import React from "react";
 import { useState, useEffect } from "react";
 import { useNavigate, useMatches } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchDashboardData } from "@/api/dashboardData";
@@ -85,21 +86,35 @@ const Header = ({ sideBarOpen, isMobile }) => {
         )}
 
         <DropdownMenu>
-          <DropdownMenuTrigger className={`bg-purple-bg ${userDetail?.last_name ? "px-2.25 tracking-[0.5px]" : "px-3.25 tracking-[1.7px]"}  py-2 text-[13px]! leading-[1.62]! text-theme-purple! rounded-lg font-bold!`}>{initials}</DropdownMenuTrigger>
+          <DropdownMenuTrigger className={`bg-purple-bg ${userDetail?.last_name ? "px-2.25 tracking-[0.5px]" : "px-3.25 tracking-[1.7px]"} py-2 text-[13px]! leading-[1.62]! text-theme-purple! rounded-lg font-bold!`}>{initials}</DropdownMenuTrigger>
+
           <DropdownMenuContent className={`${sideBarOpen ? "mt-3.5" : "mt-1.75"}`}>
             <DropdownMenuGroup>
               <DropdownMenuLabel>My Account</DropdownMenuLabel>
-              <DropdownMenuItem className="cursor-pointer">Profile</DropdownMenuItem>
+
+              <DropdownMenuItem asChild>
+                <NavLink to="/profile" className="cursor-pointer w-full">
+                  Profile
+                </NavLink>
+              </DropdownMenuItem>
+
               {isMobile && <DropdownMenuItem className="cursor-pointer">Notifications</DropdownMenuItem>}
-              <DropdownMenuItem className="cursor-pointer">Team</DropdownMenuItem>
+
+              <DropdownMenuItem asChild>
+                <NavLink to="/team" className="cursor-pointer w-full">
+                  Team
+                </NavLink>
+              </DropdownMenuItem>
+
               {isMobile && (
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger>Theme</DropdownMenuSubTrigger>
 
                   <DropdownMenuSubContent className="bg-component-bg! border-component-border!">
                     <DropdownMenuItem
-                      onClick={() => {
+                      onSelect={() => {
                         document.documentElement.classList.add("dark");
+                        setToggleDarkMode(true);
                         updateUserTheme("dark");
                       }}
                     >
@@ -107,8 +122,9 @@ const Header = ({ sideBarOpen, isMobile }) => {
                     </DropdownMenuItem>
 
                     <DropdownMenuItem
-                      onClick={() => {
+                      onSelect={() => {
                         document.documentElement.classList.remove("dark");
+                        setToggleDarkMode(false);
                         updateUserTheme(null);
                       }}
                     >
@@ -117,13 +133,25 @@ const Header = ({ sideBarOpen, isMobile }) => {
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
               )}
-              <DropdownMenuItem className="cursor-pointer">Settings</DropdownMenuItem>
+
+              <DropdownMenuItem asChild>
+                <NavLink to="/settings" className="cursor-pointer w-full">
+                  Setting
+                </NavLink>
+              </DropdownMenuItem>
             </DropdownMenuGroup>
+
             <DropdownMenuSeparator />
+
             <DropdownMenuGroup>
-              <DropdownMenuItem className="cursor-pointer">Help & Support</DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <NavLink to="/help&support" className="cursor-pointer w-full">
+                  Help & Support
+                </NavLink>
+              </DropdownMenuItem>
+
               <DropdownMenuItem
-                onClick={() => {
+                onSelect={() => {
                   localStorage.removeItem("accessToken");
                   navigate("/sign-in");
                 }}
