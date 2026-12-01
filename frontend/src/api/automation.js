@@ -128,7 +128,6 @@ export async function fetchUnpublishWorkflow(workflowId) {
 }
 
 // Integrations
-
 export async function fetchIntegrations() {
   const response = await fetch(`${API_URL}/automation/integrations`);
   const data = await response.json();
@@ -138,4 +137,46 @@ export async function fetchIntegrations() {
   }
 
   return data.integrations || [];
+}
+
+export async function fetchCredentialTypes() {
+  const response = await fetch(`${API_URL}/automation/integrations/credential-types`);
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail?.message || (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)) || "Failed to fetch credential types");
+  }
+
+  return data;
+}
+
+export async function fetchCredentialSchema(type) {
+  const response = await fetch(`${API_URL}/automation/integrations/credential-schema/${encodeURIComponent(type)}`);
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail?.message || (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)) || "Failed to fetch credential schema");
+  }
+
+  return data.schema;
+}
+
+export async function createCredential(payload) {
+  const response = await fetch(`${API_URL}/automation/credentials`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail?.message || (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)) || "Failed to create credential");
+  }
+
+  return data;
 }

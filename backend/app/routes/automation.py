@@ -1,8 +1,11 @@
 
 from fastapi import Body, APIRouter, HTTPException
-import httpx
 import os
 import asyncio
+import httpx
+
+from typing import Any
+from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/automation", tags=["Automation"])
 api_key = os.getenv("N8N_KEY")
@@ -309,22 +312,50 @@ async def renameWorkflow(workflowId: str, workflow: dict = Body(...)):
 
 
 # Integrations
+CREDENTIAL_TYPES = [
+    {
+        "name": "Google Sheets OAuth2 API",
+        "type": "googleSheetsOAuth2Api"
+    },
+    {
+        "name": "Google Sheets Trigger OAuth2 API",
+        "type": "googleSheetsTriggerOAuth2Api"
+    },
+    {
+        "name": "Slack API",
+        "type": "slackApi"
+    }
+]
 
-@router.get("/integrations")
-async def getIntegrations():
+class CreateCredentialRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    type: str
+    data: dict[str, Any]
+
+def getN8nHeaders():
     if not api_key:
-        raise HTTPException(500, "N8N_KEY missing")
+        raise HTTPException(
+            status_code=500,
+            detail="N8N_KEY missing"
+        )
 
     if not n8n_url:
-        raise HTTPException(500, "N8N_URL missing")
+        raise HTTPException(
+            status_code=500,
+            detail="N8N_URL missing"
+        )
 
-    headers = {
+    return {
         "X-N8N-API-KEY": api_key
     }
 
+@router.get("/integrations")
+async def getIntegrations():
+
+    headers = getN8nHeaders()
+
     async with httpx.AsyncClient(timeout=30) as client:
 
-        # 1. Fetch all credentials
         response = await client.get(
             f"{n8n_url}/api/v1/credentials",
             headers=headers
@@ -338,11 +369,12 @@ async def getIntegrations():
 
         credentials = response.json().get("data", [])
 
-        # 2. Test every credential
         async def testCredential(credential):
+
             credential_id = credential["id"]
 
             try:
+
                 test_response = await client.post(
                     f"{n8n_url}/api/v1/credentials/{credential_id}/test",
                     headers=headers
@@ -357,16 +389,21 @@ async def getIntegrations():
                     }
 
                 result = test_response.json()
+
                 connected = result.get("status") == "OK"
 
                 return {
                     **credential,
                     "connected": connected,
-                    "status": "connected" if connected else "disconnected",
-                    "test_result": result
+                    "status": (
+                        "connected"
+                        if connected
+                        else "disconnected"
+                    )
                 }
 
             except Exception as e:
+
                 return {
                     **credential,
                     "connected": False,
@@ -374,12 +411,96 @@ async def getIntegrations():
                     "error": str(e)
                 }
 
-        # 3. Run tests concurrently
         results = await asyncio.gather(
-            *[testCredential(credential) for credential in credentials]
+            *[
+                testCredential(credential)
+                for credential in credentials
+            ]
         )
 
         return {
             "total": len(results),
             "integrations": results
+        }
+
+@router.get("/integrations/credential-types")
+async def getCredentialTypes():
+
+    return {
+        "types": CREDENTIAL_TYPES,
+        "oauthRedirectUrl": (
+            f"{n8n_url}/rest/oauth2-credential/callback"
+            if n8n_url
+            else None
+        )
+    }
+
+@router.get("/integrations/credential-schema/{credential_type}")
+async def getCredentialSchema(credential_type: str):
+
+    headers = getN8nHeaders()
+    allowed_types = {
+        item["type"]
+        for item in CREDENTIAL_TYPES
+    }
+
+    if credential_type not in allowed_types:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported credential type"
+        )
+
+    async with httpx.AsyncClient(timeout=30) as client:
+
+        response = await client.get(
+            f"{n8n_url}/api/v1/credentials/schema/{credential_type}",
+            headers=headers
+        )
+
+        if response.status_code != 200:
+            raise HTTPException(
+                status_code=502,
+                detail=response.text
+            )
+
+        return {
+            "schema": response.json()
+        }
+
+@router.post("/credentials")
+async def createCredential(payload: CreateCredentialRequest):
+
+    headers = getN8nHeaders()
+    allowed_types = {
+        item["type"]
+        for item in CREDENTIAL_TYPES
+    }
+
+    if payload.type not in allowed_types:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported credential type"
+        )
+
+    async with httpx.AsyncClient(timeout=30) as client:
+
+        response = await client.post(
+            f"{n8n_url}/api/v1/credentials",
+            headers=headers,
+            json={
+                "name": payload.name.strip(),
+                "type": payload.type,
+                "data": payload.data
+            }
+        )
+
+        if response.status_code not in (200, 201):
+            raise HTTPException(
+                status_code=502,
+                detail=response.text
+            )
+
+        return {
+            "success": True,
+            "credential": response.json()
         }

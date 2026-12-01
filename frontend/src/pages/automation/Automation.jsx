@@ -10,6 +10,7 @@ function Automation() {
 
   const [activePath, setActivePath] = useState("workflow");
   const [isLoading, setIsLoading] = useState(false);
+  const [openCredentialModal, setOpenCredentialModal] = useState(false);
 
   const queryClient = useQueryClient();
   const activeWorkflows = workflows.filter((workflow) => workflow.active === true).length;
@@ -60,7 +61,7 @@ function Automation() {
             </p>
           </div>
 
-          <button className="py-2 px-3 bg-violet-bg text-white rounded-lg font-medium flex items-center gap-x-1">
+          <button onClick={() => setOpenCredentialModal(true)} className="py-2 px-3 bg-violet-bg text-white rounded-lg font-medium flex items-center gap-x-1">
             <span className="material-symbols-outlined text-[14px]!">edit</span>
             <span className="text-[12px] leading-none">Create Credential</span>
           </button>
@@ -104,11 +105,7 @@ function Automation() {
       </div>
 
       {activePath === "workflow" && <Workflows />}
-      {activePath === "integration" && (
-        <div>
-          <Integrations />
-        </div>
-      )}
+      {activePath === "integration" && <Integrations openModal={openCredentialModal} setOpenModal={setOpenCredentialModal} />}
       {activePath === "data-table" && <div>Data Tables</div>}
     </div>
   );
