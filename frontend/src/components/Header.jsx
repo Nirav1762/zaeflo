@@ -65,12 +65,13 @@ const Header = ({ sideBarOpen, isMobile }) => {
   const currentQuarter = dashboardData?.currentQuarter;
 
   const currentDate = `${date} — FY ${year}-${String(year + 1).slice(-2)} Q${dashboardData ? currentQuarter : ""}`;
+  const currentDateMobile = `${date}`;
 
   return (
     <div className={`flex items-center justify-between w-full ${!isMobile ? "transition-all duration-350 ease-in-out" : ""} ${dashboardData ? (sideBarOpen && !isMobile ? "py-4" : "py-2.25") : sideBarOpen && !isMobile ? "py-[17.5px]" : "py-2.5"} px-5 relative`}>
       <div>
         <h2 className="text-[18px] font-bold text-primary leading-none mb-1.5">{title}</h2>
-        {dashboardData && <p className={`text-secondary text-[12px] leading-none mb-0.75 ${sideBarOpen ? "mb-1" : "mb-0.75"}`}>{currentDate}</p>}
+        {dashboardData && <p className={`text-secondary text-[12px] leading-none mb-0.75 ${sideBarOpen ? "mb-1" : "mb-0.75"}`}>{!isMobile ? currentDate : currentDateMobile}</p>}
       </div>
       <div className="flex items-center gap-x-2">
         {!isMobile && (

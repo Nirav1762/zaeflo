@@ -1,15 +1,20 @@
 
 from fastapi import Body, APIRouter, HTTPException
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+from typing import Any
+from pydantic import BaseModel, Field
+
 import os
 import asyncio
 import httpx
 
-from typing import Any
-from pydantic import BaseModel, Field
+
 
 router = APIRouter(prefix="/automation", tags=["Automation"])
 api_key = os.getenv("N8N_KEY")
 n8n_url = os.getenv("N8N_URL")
+n8n_email = os.getenv("N8N_EMAIL")
+n8n_password = os.getenv("N8N_PASSWORD")
 
 # Workflows
 
@@ -332,6 +337,10 @@ class CreateCredentialRequest(BaseModel):
     type: str
     data: dict[str, Any]
 
+class UpdateCredentialRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    data: dict[str, Any] | None = None
+
 def getN8nHeaders():
     if not api_key:
         raise HTTPException(
@@ -504,3 +513,192 @@ async def createCredential(payload: CreateCredentialRequest):
             "success": True,
             "credential": response.json()
         }
+
+@router.patch("/credentials/{credential_id}")
+async def updateCredential(
+    credential_id: str,
+    payload: UpdateCredentialRequest
+):
+    headers = getN8nHeaders()
+
+    updateData = {}
+
+    if payload.name is not None:
+        if not payload.name.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="Credential name cannot be empty."
+            )
+
+        updateData["name"] = payload.name.strip()
+
+    if payload.data:
+        updateData["data"] = payload.data
+        updateData["isPartialData"] = True
+
+    if not updateData:
+        raise HTTPException(
+            status_code=400,
+            detail="No credential updates provided."
+        )
+
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+
+            existingResponse = await client.get(
+                f"{n8n_url.rstrip('/')}/api/v1/credentials/{credential_id}",
+                headers=headers
+            )
+
+            if existingResponse.status_code != 200:
+                raise HTTPException(
+                    status_code=existingResponse.status_code,
+                    detail=existingResponse.text
+                )
+
+            existingCredential = existingResponse.json()
+
+            updateData["type"] = existingCredential["type"]
+
+            response = await client.patch(
+                f"{n8n_url.rstrip('/')}/api/v1/credentials/{credential_id}",
+                headers=headers,
+                json=updateData
+            )
+
+            if response.status_code not in (200, 201):
+                raise HTTPException(
+                    status_code=response.status_code,
+                    detail=response.text
+                )
+
+            return {
+                "message": "Credential updated successfully.",
+                "credential": response.json()
+            }
+
+    except httpx.RequestError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Failed to connect to n8n: {str(error)}"
+        )
+
+@router.get("/credentials/{credential_id}/oauth-url")
+async def getGoogleOauthUrl(credential_id: str):
+    getN8nHeaders()
+
+    if not n8n_email or not n8n_password:
+        raise HTTPException(
+            status_code=500,
+            detail="N8N_EMAIL or N8N_PASSWORD missing"
+        )
+
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+
+            login_response = await client.post(
+                f"{n8n_url.rstrip('/')}/rest/login",
+                json={
+                    "emailOrLdapLoginId": n8n_email,
+                    "password": n8n_password,
+                },
+            )
+
+            if login_response.status_code != 200:
+                raise HTTPException(
+                    status_code=401,
+                    detail="Failed to authenticate with n8n."
+                )
+
+            if not client.cookies:
+                raise HTTPException(
+                    status_code=401,
+                    detail="n8n login did not return an authentication session."
+                )
+
+            response = await client.get(
+                f"{n8n_url.rstrip('/')}/rest/oauth2-credential/auth",
+                params={"id": credential_id},
+            )
+
+            if response.status_code != 200:
+                raise HTTPException(
+                    status_code=response.status_code,
+                    detail=f"n8n OAuth authorization failed: {response.text}",
+                )
+
+            try:
+                result = response.json()
+            except ValueError:
+                result = response.text.strip()
+
+            if isinstance(result, dict):
+                auth_url = result.get("authUrl") or result.get("data")
+            else:
+                auth_url = result
+
+            if (
+                not isinstance(auth_url, str)
+                or not auth_url.startswith("https://")
+            ):
+                raise HTTPException(
+                    status_code=502,
+                    detail="Invalid OAuth URL returned by n8n."
+                )
+
+            parts = urlsplit(auth_url)
+
+            query = [
+                (key, value)
+                for key, value in parse_qsl(
+                    parts.query,
+                    keep_blank_values=True
+                )
+                if key != "prompt"
+            ]
+
+            query.append(("prompt", "select_account"))
+
+            auth_url = urlunsplit((
+                parts.scheme,
+                parts.netloc,
+                parts.path,
+                urlencode(query),
+                parts.fragment,
+            ))
+
+            return {"authUrl": auth_url}
+
+    except httpx.RequestError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Could not connect to n8n: {str(error)}"
+        )
+        
+@router.delete("/credentials/{credential_id}")
+async def deleteCredential(credential_id: str):
+    headers = getN8nHeaders()
+
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.delete(
+                f"{n8n_url.rstrip('/')}/api/v1/credentials/{credential_id}",
+                headers=headers
+            )
+
+            if response.status_code not in (200, 204):
+                raise HTTPException(
+                    status_code=response.status_code,
+                    detail=response.text
+                )
+
+            return {
+                "success": True,
+                "message": "Credential deleted successfully."
+            }
+
+    except httpx.RequestError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Failed to connect to n8n: {str(error)}"
+        )

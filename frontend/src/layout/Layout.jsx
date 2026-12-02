@@ -46,7 +46,7 @@ const Layout = () => {
           <header className={`${isMobile ? "fixed w-[calc(100vw-58px)]" : "sticky"} top-0 bg-header-bg z-999`}>
             <Header sideBarOpen={sideBarOpen} isMobile={isMobile} />
           </header>
-          <div className={`${isMobile ? "mt-14.5" : ""} py-5 px-6 h-full max-h-full`}>
+          <div className={`${isMobile ? "mt-14.5" : ""} py-5 px-6 h-full max-h-full max-md:px-4`}>
             <Outlet />
           </div>
         </div>

@@ -40,8 +40,8 @@ function Automation() {
         </div>
       )}
       {activePath === "workflow" && (
-        <div className="flex items-end justify-between">
-          <div className="flex pl-1 gap-x-1">
+        <div className="flex max-md:flex-wrap-reverse items-end justify-between">
+          <div className="flex pl-1 gap-x-1 max-md:w-full max-md:px-0 max-md:mt-3">
             <p className="text-secondary text-[11px]">
               {activeWorkflows} active {activeWorkflows > 1 ? "workflows" : "workflow"} out of {workflows.length} {workflows.length > 1 ? "workflows" : "workflow"}
             </p>
@@ -54,8 +54,8 @@ function Automation() {
         </div>
       )}
       {activePath === "integration" && (
-        <div className="flex items-end justify-between">
-          <div className="flex pl-1 gap-x-1">
+        <div className="flex max-md:flex-wrap-reverse items-end justify-between">
+          <div className="flex pl-1 gap-x-1 max-md:w-full max-md:px-0 max-md:mt-3">
             <p className="text-secondary text-[11px]">
               {activeIntegrations} connected {integrations > 1 ? "integrations" : "integrations"} out of {integrations.length} {integrations.length > 1 ? "integrations" : "integration"}
             </p>
@@ -68,8 +68,8 @@ function Automation() {
         </div>
       )}
       {activePath === "data-table" && (
-        <div className="flex items-end justify-between">
-          <div className="flex pl-1 gap-x-1">
+        <div className="flex max-md:flex-wrap-reverse items-end justify-between">
+          <div className="flex pl-1 gap-x-1 max-md:w-full max-md:px-0 max-md:mt-3">
             <p className="text-secondary text-[11px]">
               {activeWorkflows} active {activeWorkflows > 1 ? "integrations" : "integration"} out of {workflows.length} {workflows.length > 1 ? "integrations" : "integration"}
             </p>
@@ -83,23 +83,23 @@ function Automation() {
       )}
 
       <div className="border-b border-component-border mb-3.75">
-        <nav className="flex items-center">
-          <button onClick={() => setActivePath("workflow")} className="pr-3 py-2.75 flex gap-x-1.75 items-center relative">
+        <nav className="flex items-center overflow-x-auto">
+          <button onClick={() => setActivePath("workflow")} className="pr-3 py-2.75 flex gap-x-1.75 items-center relative flex-none">
             <span className={`material-symbols-outlined text-[14px]! font-medium! ${activePath === "workflow" ? "text-theme-purple" : "text-secondary"}`}>conversion_path</span>
             <p className={`text-sm font-medium ${activePath === "workflow" ? "text-theme-purple" : "text-secondary"}`}>Workflows</p>
-            {activePath === "workflow" && <div className="absolute -bottom-0.5 left-0 w-full border-b-2 border-theme-purple" />}
+            {activePath === "workflow" && <div className="absolute bottom-0 left-0 w-full border-b-2 border-theme-purple" />}
           </button>
 
-          <button onClick={() => setActivePath("integration")} className="px-3 py-2.75 flex gap-x-1.75 items-center relative">
+          <button onClick={() => setActivePath("integration")} className="px-3 py-2.75 flex gap-x-1.75 items-center relative flex-none">
             <span className={`material-symbols-outlined text-[14px]! font-medium! ${activePath === "integration" ? "text-theme-purple" : "text-secondary"}`}>usb</span>
             <p className={`text-sm font-medium ${activePath === "integration" ? "text-theme-purple" : "text-secondary"}`}>Integrations</p>
-            {activePath === "integration" && <div className="absolute -bottom-0.5 left-0 w-full border-b-2 border-theme-purple" />}
+            {activePath === "integration" && <div className="absolute bottom-0 left-0 w-full border-b-2 border-theme-purple" />}
           </button>
 
-          <button onClick={() => setActivePath("data-table")} className="pl-3 py-2.75 flex gap-x-1.75 items-center relative">
+          <button onClick={() => setActivePath("data-table")} className="pl-3 py-2.75 flex gap-x-1.75 items-center relative flex-none">
             <span className={`material-symbols-outlined text-[14px]! font-medium! ${activePath === "data-table" ? "text-theme-purple" : "text-secondary"}`}>database</span>
             <p className={`text-sm font-medium ${activePath === "data-table" ? "text-theme-purple" : "text-secondary"}`}>Data Tables</p>
-            {activePath === "data-table" && <div className="absolute -bottom-0.5 left-0 w-full border-b-2 border-theme-purple" />}
+            {activePath === "data-table" && <div className="absolute bottom-0 left-0 w-full border-b-2 border-theme-purple" />}
           </button>
         </nav>
       </div>

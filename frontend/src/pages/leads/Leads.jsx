@@ -856,8 +856,8 @@ const Leads = () => {
           </div>
         </div>
       )}
-      <div className="flex gap-x-3 items-end justify-between">
-        <p className="text-secondary text-[11px] pl-1">
+      <div className="flex gap-x-3 items-end justify-between max-md:flex-wrap-reverse">
+        <p className="text-secondary text-[11px] pl-1 max-md:w-full max-md:mt-3 max-md:px-0">
           {hasSelectedRow ? (
             <>
               {selectedRowsNumber} of {allLeads.length} leads selected

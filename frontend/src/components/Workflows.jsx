@@ -228,11 +228,12 @@ const Workflows = () => {
           .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
           .map((workflow) => (
             <div key={workflow.id} className="p-4 rounded-[12px] bg-component-bg border border-component-border cursor-pointer flex gap-x-2 items-center justify-between max-md:flex-wrap max-md:p-3">
-              <div className="flex items-center gap-x-4 max-md:mb-5 max-md:items-start">
+              <div className="flex items-center gap-x-4 max-md:mb-5 max-md:items-start max-md:flex-wrap max-md:w-full">
                 <div className={`${workflow.active == true ? "bg-green-bg" : "bg-orange-bg"} flex-none flex w-9 h-9 relative items-center rounded-lg`}>
                   <span className={`material-symbols-outlined text-[20px]! ${workflow.active == true ? "text-theme-green" : "text-theme-orange"} absolute top-1/2 left-1/2 -translate-1/2`}>{workflow.active == true ? "play_arrow" : "pause"}</span>
                 </div>
-                <div>
+                <div className={`${workflow.active == true ? "bg-green-bg text-theme-green" : "bg-orange-bg text-theme-orange"} hidden my-auto ml-auto text-[10px] font-semibold leading-none py-1.5 px-2.5 rounded-sm max-md:block`}>{workflow.active == true ? "Active" : "Paused"}</div>
+                <div className="max-md:w-full mt-3">
                   <div className="flex items-center mb-1 gap-x-1.75">
                     {renameWorkflow[0] === workflow.id ? (
                       <div className="flex items-center gap-x-2" onClick={(e) => e.stopPropagation()}>
@@ -274,7 +275,7 @@ const Workflows = () => {
                       <p className="text-sm font-semibold text-primary">{workflow.name}</p>
                     )}
 
-                    <div className={`${workflow.active == true ? "bg-green-bg text-theme-green" : "bg-orange-bg text-theme-orange"} text-[10px] font-semibold leading-none py-1.5 px-2.5 rounded-sm`}>{workflow.active == true ? "Active" : "Paused"}</div>
+                    <div className={`${workflow.active == true ? "bg-green-bg text-theme-green" : "bg-orange-bg text-theme-orange"} text-[10px] font-semibold leading-none py-1.5 px-2.5 rounded-sm max-md:hidden`}>{workflow.active == true ? "Active" : "Paused"}</div>
                   </div>
                   <p className="text-[12px] text-secondary">{`Last updated ${timeAgo(workflow.updatedAt)} | Created ${timeOn(workflow.createdAt)}`}</p>
                 </div>

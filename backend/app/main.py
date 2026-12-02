@@ -19,7 +19,6 @@ app.include_router(dashboardData.router)
 app.include_router(userDetail.router)
 app.include_router(automation.router)
 
-
 @app.get("/")
 def root():
     return{"Message" : "Zaeflo API is functional"}

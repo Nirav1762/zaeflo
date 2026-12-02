@@ -180,3 +180,47 @@ export async function createCredential(payload) {
 
   return data;
 }
+
+export async function updateCredential(id, payload) {
+  const response = await fetch(`${API_URL}/automation/credentials/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail || data));
+  }
+
+  return data;
+}
+
+export async function getGoogleOAuthUrl(credentialId) {
+  const response = await fetch(`${API_URL}/automation/credentials/${credentialId}/oauth-url`);
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || "Failed to start Google authorization.");
+  }
+
+  return data.authUrl;
+}
+
+export async function deleteCredential(id) {
+  const response = await fetch(`${API_URL}/automation/credentials/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail?.message || (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)) || "Failed to delete credential.");
+  }
+
+  return data;
+}

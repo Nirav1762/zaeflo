@@ -725,7 +725,7 @@ export default function Pipeline() {
 
   return (
     <div ref={pipelineRef} style={{ height: pipelineHeight ?? "auto" }} className="w-full min-h-0 flex flex-col gap-3 overflow-hidden">
-      <div className="flex items-center justify-end mb-2">
+      <div className="flex items-center justify-end mb-2 max-md:justify-start">
         <button
           onClick={(e) => {
             e.stopPropagation();
