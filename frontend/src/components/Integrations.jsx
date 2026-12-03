@@ -4,7 +4,10 @@ import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/shadcn/select";
 import { getCredentialIcon } from "../data/appIcons";
 import { credentialFields, credentialRedirect } from "../data/credentialFields";
-import { fetchIntegrations, fetchCredentialTypes, fetchCredentialSchema, createCredential, updateCredential, deleteCredential, getGoogleOAuthUrl } from "../api/automation";
+import { fetchIntegrations, fetchCredentialTypes, fetchCredentialSchema, createCredential, updateCredential, deleteCredential, getGoogleOAuthUrl, disconnectCredential } from "../api/automation";
+
+import { toast } from "react-toastify";
+import CustomToast from "./CustomToast";
 
 const Integrations = ({ openModal, setOpenModal }) => {
   const [credentialModal, setCredentialModal] = useState(null);
@@ -17,11 +20,12 @@ const Integrations = ({ openModal, setOpenModal }) => {
   const [missingFields, setMissingFields] = useState({});
   const [credentialLoading, setCredentialLoading] = useState(false);
   const [updateLoading, setUpdateLoading] = useState(false);
-  const [connectLoading, setConnectLoading] = useState(false);
-  const [credentialError, setCredentialError] = useState("");
   const [missingName, setMissingName] = useState(false);
   const [editingCredential, setEditingCredential] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [deleteCredentialModal, setDeleteCredentialModal] = useState(false);
+  const [loadingCredentialId, setLoadingCredentialId] = useState(null);
+  const [oauthInProgress, setOauthInProgress] = useState(false);
 
   const { data: integrations = [], isLoading: integrationsLoading, isError: integrationsError } = useQuery({ queryKey: ["integrations"], queryFn: fetchIntegrations });
 
@@ -31,7 +35,6 @@ const Integrations = ({ openModal, setOpenModal }) => {
     if (!selectedCredentialType) return;
 
     setCredentialLoading(true);
-    setCredentialError("");
     setCredentialData({});
     setMissingFields({});
 
@@ -39,8 +42,7 @@ const Integrations = ({ openModal, setOpenModal }) => {
       const response = await fetchCredentialSchema(selectedCredentialType);
       setCredentialSchema(response);
       setCredentialModal("configure");
-    } catch (error) {
-      setCredentialError(error.message || "Failed to load credential schema.");
+    } catch {
     } finally {
       setCredentialLoading(false);
     }
@@ -60,7 +62,6 @@ const Integrations = ({ openModal, setOpenModal }) => {
     if (!credentialName.trim() || Object.values(errors).some(Boolean)) return;
 
     setCredentialLoading(true);
-    setCredentialError("");
 
     try {
       await createCredential({
@@ -71,8 +72,9 @@ const Integrations = ({ openModal, setOpenModal }) => {
 
       await queryClient.invalidateQueries({ queryKey: ["integrations"] });
       closeCredentialModal();
-    } catch (error) {
-      setCredentialError(error.message || "Failed to create credential.");
+      toast(<CustomToast type={"success"} title="Credential Created" message="Credential created successfully." />);
+    } catch {
+      toast(<CustomToast type={"failed"} title="Credential Creation Failed" message="Credential could not be created. Please try again." />);
     } finally {
       setCredentialLoading(false);
     }
@@ -80,7 +82,6 @@ const Integrations = ({ openModal, setOpenModal }) => {
 
   async function handleEditCredential(integration) {
     setCredentialLoading(true);
-    setCredentialError("");
 
     try {
       const [schemaResponse, typesResponse] = await Promise.all([fetchCredentialSchema(integration.type), fetchCredentialTypes()]);
@@ -96,8 +97,7 @@ const Integrations = ({ openModal, setOpenModal }) => {
       setMissingName(false);
       setMissingFields({});
       setCredentialModal("configure");
-    } catch (error) {
-      setCredentialError(error.message || "Failed to load credential.");
+    } catch {
     } finally {
       setCredentialLoading(false);
     }
@@ -114,7 +114,6 @@ const Integrations = ({ openModal, setOpenModal }) => {
     const updatedData = Object.fromEntries(fields.filter((field) => credentialData[field.key]?.trim()).map((field) => [field.key, credentialData[field.key].trim()]));
 
     setUpdateLoading(true);
-    setCredentialError("");
 
     try {
       await updateCredential(editingCredential.id, {
@@ -124,26 +123,55 @@ const Integrations = ({ openModal, setOpenModal }) => {
 
       await queryClient.invalidateQueries({ queryKey: ["integrations"] });
       closeCredentialModal();
-    } catch (error) {
-      setCredentialError(error.message || "Failed to update credential.");
+      toast(<CustomToast type={"success"} title="Credential Updated" message="Credential edited successfully." />);
+    } catch {
+      toast(<CustomToast type={"failed"} title="Credential Update Failed" message="Credential could not be updated. Please try again." />);
     } finally {
       setUpdateLoading(false);
     }
   }
 
-  async function handleConnectGoogleAccount() {
-    if (!editingCredential?.id) return;
+  async function handleConnectGoogleAccount(integration) {
+    if (!integration?.id) return;
 
-    setConnectLoading(true);
-    setCredentialError("");
+    const oauthWindow = window.open("about:blank", "GoogleOAuth", "width=500,height=700,left=100,top=150");
+
+    if (!oauthWindow) {
+      toast(<CustomToast type="failed" title="Popup Blocked" message="Please allow pop-ups to connect your account." />);
+      return;
+    }
+
+    setOauthInProgress(true);
+    setLoadingCredentialId(integration.id);
 
     try {
-      const authUrl = await getGoogleOAuthUrl(editingCredential.id);
-      window.location.assign(authUrl);
-      setConnectLoading(false);
+      const authUrl = await getGoogleOAuthUrl(integration.id);
+      oauthWindow.location.href = authUrl;
     } catch (error) {
-      setCredentialError(error.message || "Failed to connect Google account.");
-      setConnectLoading(false);
+      oauthWindow.close();
+      setOauthInProgress(false);
+      setLoadingCredentialId(null);
+
+      toast(<CustomToast type="failed" title="Account Connection Failed" message="Account could not be connected. Please try again." />);
+    }
+  }
+
+  async function handleDisconnectCredential(integration) {
+    if (!integration?.id) return;
+
+    setLoadingCredentialId(integration.id);
+
+    try {
+      await disconnectCredential(integration.id);
+
+      await queryClient.invalidateQueries({
+        queryKey: ["integrations"],
+      });
+      toast(<CustomToast type={"success"} title="Account Disconnected" message="Account disconnected successfully." />);
+    } catch {
+      toast(<CustomToast type={"failed"} title="Account Disconnection Failed" message="Account could not be disconnected. Please try again." />);
+    } finally {
+      setLoadingCredentialId(null);
     }
   }
 
@@ -151,15 +179,15 @@ const Integrations = ({ openModal, setOpenModal }) => {
     if (!editingCredential?.id) return;
     setIsLoading(true);
     setCredentialLoading(true);
-    setCredentialError("");
     try {
       await deleteCredential(editingCredential.id);
       await queryClient.invalidateQueries({ queryKey: ["integrations"] });
       closeCredentialModal();
       setIsLoading(false);
+      toast(<CustomToast type={"success"} title="Credential Deleted" message="Credential deleted successfully." />);
     } catch (error) {
       setIsLoading(false);
-      setCredentialError(error.message || "Failed to delete credential.");
+      toast(<CustomToast type={"failed"} title="Credential Deletion Failed" message="Credential could not be deleted. Please try again." />);
     } finally {
       setIsLoading(false);
       setCredentialLoading(false);
@@ -175,9 +203,9 @@ const Integrations = ({ openModal, setOpenModal }) => {
     setEditingCredential(null);
     setMissingName(false);
     setMissingFields({});
-    setCredentialError("");
     setCredentialLoading(false);
     setOpenModal(false);
+    setDeleteCredentialModal(false);
   }
 
   function timeAgo(timestamp) {
@@ -227,7 +255,11 @@ const Integrations = ({ openModal, setOpenModal }) => {
 
   useEffect(() => {
     const handleWindowClick = () => {
-      if (credentialModal) {
+      if (deleteCredentialModal) {
+        setDeleteCredentialModal(false);
+        return;
+      }
+      if (credentialModal && deleteCredentialModal == false) {
         setCredentialModal(null);
         setSelectedCredentialType("");
         setCredentialSchema(null);
@@ -235,10 +267,10 @@ const Integrations = ({ openModal, setOpenModal }) => {
         setCredentialData({});
         setMissingName(false);
         setMissingFields({});
-        setCredentialError("");
         setCredentialLoading(false);
         setOpenModal(false);
         setEditingCredential(null);
+        return;
       }
     };
 
@@ -247,7 +279,7 @@ const Integrations = ({ openModal, setOpenModal }) => {
     return () => {
       window.removeEventListener("click", handleWindowClick);
     };
-  }, [credentialModal]);
+  }, [credentialModal, deleteCredentialModal]);
 
   useEffect(() => {
     if (openModal) {
@@ -259,7 +291,6 @@ const Integrations = ({ openModal, setOpenModal }) => {
       setCredentialData({});
       setMissingName(false);
       setMissingFields({});
-      setCredentialError("");
 
       async function loadCredentialTypes() {
         try {
@@ -267,8 +298,7 @@ const Integrations = ({ openModal, setOpenModal }) => {
           const response = await fetchCredentialTypes();
           setCredentialTypes(response.types || []);
           setOauthRedirectUrl(response.oauthRedirectUrl || "");
-        } catch (error) {
-          setCredentialError(error.message || "Failed to load credential types.");
+        } catch {
         } finally {
           setCredentialLoading(false);
         }
@@ -277,6 +307,39 @@ const Integrations = ({ openModal, setOpenModal }) => {
       loadCredentialTypes();
     }
   }, [openModal]);
+
+  useEffect(() => {
+    if (!oauthInProgress) return;
+
+    let isChecking = false;
+
+    const handleFocus = async () => {
+      if (isChecking) return;
+      isChecking = true;
+
+      try {
+        await queryClient.invalidateQueries({ queryKey: ["integrations"] });
+        const result = await queryClient.fetchQuery({ queryKey: ["integrations"], queryFn: fetchIntegrations });
+        const integration = result?.find((item) => item.id === loadingCredentialId);
+
+        setOauthInProgress(false);
+        setLoadingCredentialId(null);
+
+        if (integration?.connected) {
+          toast(<CustomToast type="success" title="Account Connected" message="Account was connected successfully." />);
+        }
+      } catch {
+        toast(<CustomToast type="failed" title="Account Connection Failed" message="Account could not be connected. Please try again." />);
+      } finally {
+        isChecking = false;
+      }
+    };
+
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [oauthInProgress, queryClient, loadingCredentialId]);
 
   if (integrationsLoading) {
     return (
@@ -295,14 +358,40 @@ const Integrations = ({ openModal, setOpenModal }) => {
   }
   return (
     <div>
+      {deleteCredentialModal && (
+        <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-9999 px-5">
+          <div className="w-full h-full flex justify-center items-center">
+            <div onClick={(e) => e.stopPropagation()} className="bg-component-bg max-w-100 border border-component-border rounded-xl overflow-hidden shadow-theme-shadow">
+              <div className="py-4 px-3 border-b border-component-border">
+                <h3 className="font-bold text-primary text-[16px] mb-1">Are you absolutely sure?</h3>
+                <p className="text-secondary text-[13px]">This action cannot be undone. This will permanently delete the credential from our servers.</p>
+              </div>
+              <div className="py-4 px-3 flex gap-x-2 justify-end">
+                <button onClick={() => setDeleteCredentialModal(false)} className="text-sm! bg-red-bg p-2 text-theme-red font-bold rounded-md cursor-pointer">
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    handleDeleteCredential(), setDeleteCredentialModal(false);
+                  }}
+                  className="text-sm! bg-green-bg p-2 text-theme-green font-bold rounded-md cursor-pointer"
+                >
+                  Proceed
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       {isLoading && (
         <div>
           <div className="fixed w-screen h-screen top-0 left-0 backdrop-blur-xs z-999999"></div>
-          <div className="absolute top-1/2 left-1/2 -translate-1/2 z-9999999">
+          <div className="w-fit fixed top-1/2 left-1/2 -translate-1/2 z-9999999">
             <span className="material-symbols-outlined animate-spin text-[40px]! text-theme-purple font-bold!">progress_activity</span>
           </div>
         </div>
       )}
+
       <div className="grid grid-cols-3 gap-2.5 max-xl:grid-cols-2 max-md:grid-cols-1">
         {integrations.map((integration) => {
           const { key, icon } = getCredentialIcon(integration.type);
@@ -354,16 +443,32 @@ const Integrations = ({ openModal, setOpenModal }) => {
 
               <div className="h-1 border-t border-component-border mb-2.75"></div>
 
-              <div className="flex gap-x-3.75">
-                <div>
-                  <p className="text-primary text-[12px]">Last Updated</p>
-                  <p className="text-secondary text-[12px]">{timeAgo(integration.updatedAt)}</p>
-                </div>
+              <div className="flex gap-x-3.75 justify-between items-center max-md:flex-wrap">
+                <div className="flex gap-x-3.75 max-md:w-full max-md:mb-3">
+                  <div>
+                    <p className="text-primary text-[12px]">Last Updated</p>
+                    <p className="text-secondary text-[12px]">{timeAgo(integration.updatedAt)}</p>
+                  </div>
 
-                <div>
-                  <p className="text-primary text-[12px]">Created On</p>
-                  <p className="text-secondary text-[12px]">{timeOn(integration.createdAt)}</p>
+                  <div>
+                    <p className="text-primary text-[12px]">Created On</p>
+                    <p className="text-secondary text-[12px]">{timeOn(integration.createdAt)}</p>
+                  </div>
                 </div>
+                {credentialRedirect[integration.type] === true && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      integration.connected ? handleDisconnectCredential(integration) : handleConnectGoogleAccount(integration);
+                    }}
+                    disabled={loadingCredentialId === integration.id}
+                    className={`flex items-center text-[12px]! leading-none! disabled:opacity-50 rounded-[8px] p-2 text-sm font-bold cursor-pointer ${integration.connected ? "bg-secondary/10 text-secondary" : "bg-green-bg text-theme-green"} max-md:ml-auto`}
+                  >
+                    {integration.connected ? "Disconnect" : "Connect"}
+
+                    {loadingCredentialId === integration.id && <span className="material-symbols-outlined animate-spin text-[14px]! ml-2">progress_activity</span>}
+                  </button>
+                )}
               </div>
             </div>
           );
@@ -377,7 +482,7 @@ const Integrations = ({ openModal, setOpenModal }) => {
               <div className="mb-3 flex items-center justify-between">
                 <p className="font-bold text-primary text-[16px]">{credentialModal === "select" ? "Add New Credential" : editingCredential ? "Edit Credential" : "Configure Credential"}</p>
                 {editingCredential && (
-                  <button onClick={handleDeleteCredential} disabled={credentialLoading} className="text-theme-red! absolute top-2.75 right-10 cursor-pointer disabled:opacity-50">
+                  <button onClick={() => setDeleteCredentialModal(true)} disabled={credentialLoading} className="text-theme-red! absolute top-2.75 right-10 cursor-pointer disabled:opacity-50">
                     <span className="material-symbols-outlined text-[18px]!">delete</span>
                   </button>
                 )}
@@ -395,8 +500,9 @@ const Integrations = ({ openModal, setOpenModal }) => {
                         <SelectValue placeholder="Select integration type" className="text-sm! text-primary" />
                       </SelectTrigger>
                       <SelectContent side="bottom" sideOffset={4} align="start" alignItemWithTrigger={false} className="z-9999 top-0 left-0">
-                        <SelectItem value="googleSheetsOAuth2Api">Google Sheets OAuth2</SelectItem>
-                        <SelectItem value="googleSheetsTriggerOAuth2Api">Google Sheets Trigger OAuth2</SelectItem>
+                        <SelectItem value="googleDriveOAuth2Api">Google Drive OAuth2 Api</SelectItem>
+                        <SelectItem value="googleSheetsOAuth2Api">Google Sheets OAuth2 Api</SelectItem>
+                        <SelectItem value="googleSheetsTriggerOAuth2Api">Google Sheets Trigger OAuth2 Api</SelectItem>
                         <SelectItem value="slackApi">Slack Api</SelectItem>
                       </SelectContent>
                     </Select>
@@ -405,13 +511,6 @@ const Integrations = ({ openModal, setOpenModal }) => {
               )}
               {credentialModal === "configure" && credentialSchema && (
                 <div className="flex flex-col gap-4">
-                  {editingCredential && selectedCredentialType.includes("google") && (
-                    <button onClick={handleConnectGoogleAccount} disabled={connectLoading} className="w-full rounded-md bg-green-bg p-2 text-sm font-bold text-theme-green cursor-pointer">
-                      Connect Google Account
-                      {connectLoading && <span className="material-symbols-outlined animate-spin text-[14px]! ml-2">progress_activity</span>}
-                    </button>
-                  )}
-
                   <div>
                     <label className="mb-1 block text-sm text-secondary">
                       Credential Name

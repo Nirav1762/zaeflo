@@ -224,3 +224,17 @@ export async function deleteCredential(id) {
 
   return data;
 }
+
+export async function disconnectCredential(id) {
+  const response = await fetch(`${API_URL}/automation/credentials/${encodeURIComponent(id)}/disconnect`, {
+    method: "DELETE",
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.detail?.message || (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail || data)) || "Failed to disconnect credential.");
+  }
+
+  return data;
+}

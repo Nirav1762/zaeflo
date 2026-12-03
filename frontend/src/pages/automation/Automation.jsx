@@ -34,7 +34,7 @@ function Automation() {
       {isLoading && (
         <div>
           <div className="fixed w-screen h-screen top-0 left-0 backdrop-blur-xs z-999999"></div>
-          <div className="absolute top-1/2 left-1/2 -translate-1/2 z-9999999">
+          <div className="w-fit fixed top-1/2 left-1/2 -translate-1/2 z-9999999">
             <span className="material-symbols-outlined animate-spin text-[40px]! text-theme-purple font-bold!">progress_activity</span>
           </div>
         </div>

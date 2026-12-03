@@ -319,6 +319,10 @@ async def renameWorkflow(workflowId: str, workflow: dict = Body(...)):
 # Integrations
 CREDENTIAL_TYPES = [
     {
+        "name": "Google Drive OAuth2 API",
+        "type": "googleDriveOAuth2Api"
+    },
+    {
         "name": "Google Sheets OAuth2 API",
         "type": "googleSheetsOAuth2Api"
     },
@@ -701,4 +705,57 @@ async def deleteCredential(credential_id: str):
         raise HTTPException(
             status_code=502,
             detail=f"Failed to connect to n8n: {str(error)}"
+        )      
+
+@router.delete("/credentials/{credential_id}/disconnect")
+async def disconnectCredential(credential_id: str):
+
+    if not n8n_email or not n8n_password:
+        raise HTTPException(
+            status_code=500,
+            detail="N8N_EMAIL or N8N_PASSWORD missing"
+        )
+
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+
+            loginResponse = await client.post(
+                f"{n8n_url.rstrip('/')}/rest/login",
+                json={
+                    "emailOrLdapLoginId": n8n_email,
+                    "password": n8n_password,
+                }
+            )
+
+            if loginResponse.status_code != 200:
+                raise HTTPException(
+                    status_code=401,
+                    detail="Failed to authenticate with n8n."
+                )
+
+            if not client.cookies:
+                raise HTTPException(
+                    status_code=401,
+                    detail="n8n authentication session missing."
+                )
+
+            response = await client.delete(
+                f"{n8n_url.rstrip('/')}/rest/credentials/{credential_id}/oauth-token"
+            )
+
+            if response.status_code not in (200, 204):
+                raise HTTPException(
+                    status_code=response.status_code,
+                    detail=f"Failed to disconnect OAuth account: {response.text}"
+                )
+
+            return {
+                "success": True,
+                "message": "Account disconnected successfully."
+            }
+
+    except httpx.RequestError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Could not connect to n8n: {str(error)}"
         )

@@ -1,5 +1,10 @@
 export const credentialFields = {
   redirect: true,
+  googleDriveOAuth2Api: [
+    { key: "clientId", label: "Client ID", placeholder: "Enter Client ID", type: "text" },
+    { key: "clientSecret", label: "Client Secret", placeholder: "Enter Client Secret", type: "password" },
+  ],
+
   googleSheetsOAuth2Api: [
     { key: "clientId", label: "Client ID", placeholder: "Enter Client ID", type: "text" },
     { key: "clientSecret", label: "Client Secret", placeholder: "Enter Client Secret", type: "password" },
@@ -17,6 +22,7 @@ export const credentialFields = {
 };
 
 export const credentialRedirect = {
+  googleDriveOAuth2Api: true,
   googleSheetsOAuth2Api: true,
   googleSheetsTriggerOAuth2Api: true,
   slackApi: false,
