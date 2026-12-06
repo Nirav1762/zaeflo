@@ -1,70 +1,24 @@
-import React from "react";
-import { useState } from "react";
-import { toast } from "react-toastify";
+import React, { useEffect, useState } from "react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "./shadcn/tooltip";
 import { Button } from "./shadcn/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./shadcn/dropdown-menu";
-import CustomToast from "./CustomToast";
-
 import { fetchWorkflows, fetchSummary, fetchDuplicateWorkflow, fetchDeleteWorkflow, fetchPublishWorkflow, fetchUnpublishWorkflow, fetchRenameWorkflow } from "../api/automation";
+
+import { toast } from "react-toastify";
+import CustomToast from "./CustomToast";
 
 const Workflows = () => {
   const { data: workflows, isLoading: workflowsLoading, isError: workflowsError } = useQuery({ queryKey: ["workflows"], queryFn: fetchWorkflows });
   const { data: summary, isLoading: summaryLoading, isError: summaryError } = useQuery({ queryKey: ["summary"], queryFn: fetchSummary });
+
   const [deleteWorkflowModal, setDeleteWorkflowModal] = useState(null);
   const [renameWorkflow, setRenameWorkflow] = useState([null, ""]);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const queryClient = useQueryClient();
-
-  function timeAgo(timestamp) {
-    const date = new Date(timestamp);
-    const now = new Date();
-
-    const seconds = Math.floor((now - date) / 1000);
-    if (seconds < 60) {
-      return `${seconds}s ago`;
-    }
-
-    const minutes = Math.floor(seconds / 60);
-    if (minutes < 60) {
-      return `${minutes} min${minutes !== 1 ? "s" : ""} ago`;
-    }
-
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) {
-      return `${hours} hour${hours !== 1 ? "s" : ""} ago`;
-    }
-
-    const days = Math.floor(hours / 24);
-    if (days < 7) {
-      return `${days} day${days !== 1 ? "s" : ""} ago`;
-    }
-
-    const weeks = Math.floor(days / 7);
-    if (weeks < 4) {
-      return `${weeks} week${weeks !== 1 ? "s" : ""} ago`;
-    }
-
-    const months = Math.floor(days / 30);
-    if (months < 12) {
-      return `${months} month${months !== 1 ? "s" : ""} ago`;
-    }
-
-    const years = Math.floor(days / 365);
-    return `${years} year${years !== 1 ? "s" : ""} ago`;
-  }
-
-  function timeOn(timestamp) {
-    const formatted = new Date(timestamp).toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "long",
-    });
-    return formatted;
-  }
 
   function uniqueCredentialsUsed(nodes) {
     const credentialIds = nodes.filter((node) => node.credentials).flatMap((node) => Object.values(node.credentials).map((credential) => credential.id));
@@ -142,6 +96,52 @@ const Workflows = () => {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  function timeAgo(timestamp) {
+    const date = new Date(timestamp);
+    const now = new Date();
+
+    const seconds = Math.floor((now - date) / 1000);
+    if (seconds < 60) {
+      return `${seconds}s ago`;
+    }
+
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) {
+      return `${minutes} min${minutes !== 1 ? "s" : ""} ago`;
+    }
+
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) {
+      return `${hours} hour${hours !== 1 ? "s" : ""} ago`;
+    }
+
+    const days = Math.floor(hours / 24);
+    if (days < 7) {
+      return `${days} day${days !== 1 ? "s" : ""} ago`;
+    }
+
+    const weeks = Math.floor(days / 7);
+    if (weeks < 4) {
+      return `${weeks} week${weeks !== 1 ? "s" : ""} ago`;
+    }
+
+    const months = Math.floor(days / 30);
+    if (months < 12) {
+      return `${months} month${months !== 1 ? "s" : ""} ago`;
+    }
+
+    const years = Math.floor(days / 365);
+    return `${years} year${years !== 1 ? "s" : ""} ago`;
+  }
+
+  function timeOn(timestamp) {
+    const formatted = new Date(timestamp).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "long",
+    });
+    return formatted;
   }
 
   if (workflowsLoading || summaryLoading) {
@@ -233,7 +233,7 @@ const Workflows = () => {
                   <span className={`material-symbols-outlined text-[20px]! ${workflow.active == true ? "text-theme-green" : "text-theme-orange"} absolute top-1/2 left-1/2 -translate-1/2`}>{workflow.active == true ? "play_arrow" : "pause"}</span>
                 </div>
                 <div className={`${workflow.active == true ? "bg-green-bg text-theme-green" : "bg-orange-bg text-theme-orange"} hidden my-auto ml-auto text-[10px] font-semibold leading-none py-1.5 px-2.5 rounded-sm max-md:block`}>{workflow.active == true ? "Active" : "Paused"}</div>
-                <div className="max-md:w-full mt-3">
+                <div className="max-md:w-full max-md:mt-3">
                   <div className="flex items-center mb-1 gap-x-1.75">
                     {renameWorkflow[0] === workflow.id ? (
                       <div className="flex items-center gap-x-2" onClick={(e) => e.stopPropagation()}>

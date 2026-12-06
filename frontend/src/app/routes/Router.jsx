@@ -9,6 +9,7 @@ import Leads from "@/pages/leads/Leads";
 import Pipeline from "../../pages/pipeline/Pipeline";
 import Automation from "../../pages/automation/Automation";
 import ComingSoon from "../../components/ComingSoon";
+import Table from "../../components/Table";
 
 async function checkAuth() {
   const valid = await verifyUser();
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
       { path: "/profile", element: <ComingSoon />, handle: { title: "Profile" } },
       { path: "/team", element: <ComingSoon />, handle: { title: "Team" } },
       { path: "/help&support", element: <ComingSoon />, handle: { title: "Help & Support" } },
+      { path: "/automation/data-table/:tableId/:tableName", element: <Table />, handle: { title: ({ params }) => decodeURIComponent(params.tableName) } },
     ],
   },
 ]);

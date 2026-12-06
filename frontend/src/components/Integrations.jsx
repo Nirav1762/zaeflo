@@ -4,12 +4,14 @@ import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/shadcn/select";
 import { getCredentialIcon } from "../data/appIcons";
 import { credentialFields, credentialRedirect } from "../data/credentialFields";
-import { fetchIntegrations, fetchCredentialTypes, fetchCredentialSchema, createCredential, updateCredential, deleteCredential, getGoogleOAuthUrl, disconnectCredential } from "../api/automation";
+import { fetchIntegrations, fetchCredentialTypes, fetchCredentialSchema, fetchCreateCredential, fetchUpdateCredential, fetchDeleteCredential, fetchOAuthUrl, fetchDisconnectCredential } from "../api/automation";
 
 import { toast } from "react-toastify";
 import CustomToast from "./CustomToast";
 
 const Integrations = ({ openModal, setOpenModal }) => {
+  const { data: integrations = [], isLoading: integrationsLoading, isError: integrationsError } = useQuery({ queryKey: ["integrations"], queryFn: fetchIntegrations });
+
   const [credentialModal, setCredentialModal] = useState(null);
   const [credentialTypes, setCredentialTypes] = useState([]);
   const [oauthRedirectUrl, setOauthRedirectUrl] = useState("");
@@ -26,8 +28,6 @@ const Integrations = ({ openModal, setOpenModal }) => {
   const [deleteCredentialModal, setDeleteCredentialModal] = useState(false);
   const [loadingCredentialId, setLoadingCredentialId] = useState(null);
   const [oauthInProgress, setOauthInProgress] = useState(false);
-
-  const { data: integrations = [], isLoading: integrationsLoading, isError: integrationsError } = useQuery({ queryKey: ["integrations"], queryFn: fetchIntegrations });
 
   const queryClient = useQueryClient();
 
@@ -64,7 +64,7 @@ const Integrations = ({ openModal, setOpenModal }) => {
     setCredentialLoading(true);
 
     try {
-      await createCredential({
+      await fetchCreateCredential({
         name: credentialName.trim(),
         type: selectedCredentialType,
         data: Object.fromEntries(fields.map((field) => [field.key, credentialData[field.key].trim()])),
@@ -116,7 +116,7 @@ const Integrations = ({ openModal, setOpenModal }) => {
     setUpdateLoading(true);
 
     try {
-      await updateCredential(editingCredential.id, {
+      await fetchUpdateCredential(editingCredential.id, {
         name: credentialName.trim(),
         ...(Object.keys(updatedData).length > 0 && { data: updatedData }),
       });
@@ -131,10 +131,10 @@ const Integrations = ({ openModal, setOpenModal }) => {
     }
   }
 
-  async function handleConnectGoogleAccount(integration) {
+  async function handleConnectOAuthAccount(integration) {
     if (!integration?.id) return;
 
-    const oauthWindow = window.open("about:blank", "GoogleOAuth", "width=500,height=700,left=100,top=150");
+    const oauthWindow = window.open("about:blank", "OAuthConnection", "width=500,height=700,left=100,top=150");
 
     if (!oauthWindow) {
       toast(<CustomToast type="failed" title="Popup Blocked" message="Please allow pop-ups to connect your account." />);
@@ -145,7 +145,7 @@ const Integrations = ({ openModal, setOpenModal }) => {
     setLoadingCredentialId(integration.id);
 
     try {
-      const authUrl = await getGoogleOAuthUrl(integration.id);
+      const authUrl = await fetchOAuthUrl(integration.id);
       oauthWindow.location.href = authUrl;
     } catch (error) {
       oauthWindow.close();
@@ -162,7 +162,7 @@ const Integrations = ({ openModal, setOpenModal }) => {
     setLoadingCredentialId(integration.id);
 
     try {
-      await disconnectCredential(integration.id);
+      await fetchDisconnectCredential(integration.id);
 
       await queryClient.invalidateQueries({
         queryKey: ["integrations"],
@@ -180,7 +180,7 @@ const Integrations = ({ openModal, setOpenModal }) => {
     setIsLoading(true);
     setCredentialLoading(true);
     try {
-      await deleteCredential(editingCredential.id);
+      await fetchDeleteCredential(editingCredential.id);
       await queryClient.invalidateQueries({ queryKey: ["integrations"] });
       closeCredentialModal();
       setIsLoading(false);
@@ -391,6 +391,137 @@ const Integrations = ({ openModal, setOpenModal }) => {
           </div>
         </div>
       )}
+      {credentialModal && (
+        <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
+          <div className="w-full h-full flex justify-center items-center">
+            <div onClick={(e) => e.stopPropagation()} className="py-4 px-3 bg-component-bg w-full max-w-100 border border-component-border rounded-xl overflow-hidden shadow-theme-shadow relative">
+              <div className="mb-3 flex items-center justify-between">
+                <p className="font-bold text-primary text-[16px]">{credentialModal === "select" ? "Add New Credential" : editingCredential ? "Edit Credential" : "Configure Credential"}</p>
+                {editingCredential && (
+                  <button onClick={() => setDeleteCredentialModal(true)} disabled={credentialLoading} className="text-theme-red! absolute top-2.75 right-10 cursor-pointer disabled:opacity-50">
+                    <span className="material-symbols-outlined text-[18px]!">delete</span>
+                  </button>
+                )}
+                <button onClick={closeCredentialModal} className="text-primary! absolute top-2 right-2 cursor-pointer">
+                  <span className="material-symbols-outlined">close</span>
+                </button>
+              </div>
+
+              {credentialModal === "select" && (
+                <div className="flex flex-col gap-4">
+                  <div>
+                    <label className="mb-1 block text-sm text-secondary">Credential Type</label>
+                    <Select value={selectedCredentialType} onValueChange={(value) => setSelectedCredentialType(value)}>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select integration type" className="text-sm! text-primary" />
+                      </SelectTrigger>
+                      <SelectContent side="bottom" sideOffset={4} align="start" alignItemWithTrigger={false} className="z-9999 top-0 left-0">
+                        <SelectItem value="googleDriveOAuth2Api">Google Drive OAuth2 Api</SelectItem>
+                        <SelectItem value="googleSheetsOAuth2Api">Google Sheets OAuth2 Api</SelectItem>
+                        <SelectItem value="googleSheetsTriggerOAuth2Api">Google Sheets Trigger OAuth2 Api</SelectItem>
+                        <SelectItem value="slackApi">Slack Api</SelectItem>
+                        <SelectItem value="slackOAuth2Api">Slack OAuth2 Api</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              )}
+
+              {credentialModal === "configure" && credentialSchema && (
+                <div className="flex flex-col gap-4">
+                  <div>
+                    <label className="mb-1 block text-sm text-secondary">
+                      Credential Name
+                      <span className="text-theme-red ml-1">*</span>
+                    </label>
+
+                    <input
+                      required={!editingCredential}
+                      type="text"
+                      value={credentialName}
+                      onChange={(event) => {
+                        setCredentialName(event.target.value);
+                        setMissingName(false);
+                      }}
+                      className={`w-full rounded-lg border ${missingName ? "border-theme-red" : "border-component-border"} bg-transparent p-2 outline-none text-primary text-sm!`}
+                      placeholder="Enter credential name"
+                    />
+
+                    {missingName && <p className="text-theme-red text-[10px] pl-1 mt-2">Credential name cannot be empty</p>}
+                  </div>
+
+                  {credentialRedirect[selectedCredentialType] && (
+                    <div>
+                      <label className="mb-1 block text-sm text-secondary">OAuth Redirect URL</label>
+                      <input type="text" value={oauthRedirectUrl || ""} readOnly className="w-full select-none rounded-lg border border-component-border bg-secondary/10 p-2 outline-none text-primary text-sm! cursor-pointer" />
+                    </div>
+                  )}
+
+                  <form autoComplete="off">
+                    {(credentialFields[selectedCredentialType] || []).map((field) => (
+                      <div key={field.key}>
+                        <label className="mb-1 block text-sm text-secondary">
+                          {field.label}
+                          <span className="text-theme-red ml-1">*</span>
+                        </label>
+
+                        <input
+                          required={!editingCredential}
+                          type={field.type}
+                          name={`integration_${selectedCredentialType}_${field.key}`}
+                          autoComplete={field.type === "password" ? "new-password" : "off"}
+                          spellCheck={false}
+                          value={credentialData[field.key] || ""}
+                          onChange={(event) => {
+                            setCredentialData((previous) => ({
+                              ...previous,
+                              [field.key]: event.target.value,
+                            }));
+
+                            setMissingFields((previous) => ({
+                              ...previous,
+                              [field.key]: false,
+                            }));
+                          }}
+                          className={`w-full rounded-lg border ${missingFields[field.key] ? "border-theme-red" : "border-component-border"} bg-transparent p-2 outline-none text-primary text-sm!`}
+                          placeholder={editingCredential ? `Leave blank to keep current ${field.label}` : field.placeholder}
+                        />
+
+                        {missingFields[field.key] && <p className="text-theme-red text-[10px] pl-1 mt-2">{field.label} cannot be empty</p>}
+                      </div>
+                    ))}
+                  </form>
+                </div>
+              )}
+
+              <div className="mt-6 flex justify-end gap-2">
+                {credentialModal === "configure" && (
+                  <button
+                    onClick={() => {
+                      if (editingCredential) {
+                        closeCredentialModal();
+                      } else {
+                        setCredentialModal("select");
+                        setMissingName(false);
+                        setMissingFields({});
+                        setCredentialData({});
+                      }
+                    }}
+                    className="text-sm! bg-red-bg p-2 text-theme-red font-bold rounded-md cursor-pointer flex items-center gap-2"
+                  >
+                    Back
+                  </button>
+                )}
+
+                <button onClick={credentialModal === "select" ? handleContinue : editingCredential ? handleUpdateCredential : handleCreateCredential} disabled={credentialModal === "select" ? credentialLoading || !selectedCredentialType : editingCredential ? updateLoading : credentialLoading} className="text-sm! bg-green-bg p-2 text-theme-green font-bold rounded-md cursor-pointer inline-flex items-center gap-2 disabled:cursor-not-allowed">
+                  <span>{credentialModal === "select" ? "Continue" : "Save"}</span>
+                  {(credentialModal === "select" ? credentialLoading : editingCredential ? updateLoading : credentialLoading) && <span className="material-symbols-outlined animate-spin text-[14px]! text-secondary">progress_activity</span>}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-3 gap-2.5 max-xl:grid-cols-2 max-md:grid-cols-1">
         {integrations.map((integration) => {
@@ -459,13 +590,12 @@ const Integrations = ({ openModal, setOpenModal }) => {
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      integration.connected ? handleDisconnectCredential(integration) : handleConnectGoogleAccount(integration);
+                      integration.connected ? handleDisconnectCredential(integration) : handleConnectOAuthAccount(integration);
                     }}
                     disabled={loadingCredentialId === integration.id}
-                    className={`flex items-center text-[12px]! leading-none! disabled:opacity-50 rounded-[8px] p-2 text-sm font-bold cursor-pointer ${integration.connected ? "bg-secondary/10 text-secondary" : "bg-green-bg text-theme-green"} max-md:ml-auto`}
+                    className={`flex items-center disabled:opacity-50 rounded-[8px] p-2 cursor-pointer ${integration.connected ? "bg-secondary/10" : "bg-green-bg"} max-md:ml-auto`}
                   >
-                    {integration.connected ? "Disconnect" : "Connect"}
-
+                    <span className={`text-[12px]! leading-none! ${integration.connected ? "text-secondary" : "text-theme-green"}`}>{integration.connected ? "Disconnect" : "Connect"}</span>
                     {loadingCredentialId === integration.id && <span className="material-symbols-outlined animate-spin text-[14px]! ml-2">progress_activity</span>}
                   </button>
                 )}
@@ -474,131 +604,6 @@ const Integrations = ({ openModal, setOpenModal }) => {
           );
         })}
       </div>
-
-      {credentialModal && (
-        <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
-          <div className="w-full h-full flex justify-center items-center">
-            <div onClick={(e) => e.stopPropagation()} className="py-4 px-3 bg-component-bg w-full max-w-100 border border-component-border rounded-xl overflow-hidden shadow-theme-shadow relative">
-              <div className="mb-3 flex items-center justify-between">
-                <p className="font-bold text-primary text-[16px]">{credentialModal === "select" ? "Add New Credential" : editingCredential ? "Edit Credential" : "Configure Credential"}</p>
-                {editingCredential && (
-                  <button onClick={() => setDeleteCredentialModal(true)} disabled={credentialLoading} className="text-theme-red! absolute top-2.75 right-10 cursor-pointer disabled:opacity-50">
-                    <span className="material-symbols-outlined text-[18px]!">delete</span>
-                  </button>
-                )}
-                <button onClick={closeCredentialModal} className="text-primary! absolute top-2 right-2 cursor-pointer">
-                  <span className="material-symbols-outlined">close</span>
-                </button>
-              </div>
-
-              {credentialModal === "select" && (
-                <div className="flex flex-col gap-4">
-                  <div>
-                    <label className="mb-1 block text-sm text-secondary">Credential Type</label>
-                    <Select value={selectedCredentialType} onValueChange={(value) => setSelectedCredentialType(value)}>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select integration type" className="text-sm! text-primary" />
-                      </SelectTrigger>
-                      <SelectContent side="bottom" sideOffset={4} align="start" alignItemWithTrigger={false} className="z-9999 top-0 left-0">
-                        <SelectItem value="googleDriveOAuth2Api">Google Drive OAuth2 Api</SelectItem>
-                        <SelectItem value="googleSheetsOAuth2Api">Google Sheets OAuth2 Api</SelectItem>
-                        <SelectItem value="googleSheetsTriggerOAuth2Api">Google Sheets Trigger OAuth2 Api</SelectItem>
-                        <SelectItem value="slackApi">Slack Api</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              )}
-              {credentialModal === "configure" && credentialSchema && (
-                <div className="flex flex-col gap-4">
-                  <div>
-                    <label className="mb-1 block text-sm text-secondary">
-                      Credential Name
-                      <span className="text-theme-red ml-1">*</span>
-                    </label>
-
-                    <input
-                      required={!editingCredential}
-                      type="text"
-                      value={credentialName}
-                      onChange={(event) => {
-                        setCredentialName(event.target.value);
-                        setMissingName(false);
-                      }}
-                      className={`w-full rounded-lg border ${missingName ? "border-theme-red" : "border-component-border"} bg-transparent p-2 outline-none text-primary text-sm!`}
-                      placeholder="Enter credential name"
-                    />
-
-                    {missingName && <p className="text-theme-red text-[10px] pl-1 mt-2">Credential name cannot be empty</p>}
-                  </div>
-
-                  {credentialRedirect[selectedCredentialType] && (
-                    <div>
-                      <label className="mb-1 block text-sm text-secondary">OAuth Redirect URL</label>
-                      <input type="text" value={oauthRedirectUrl || ""} readOnly className="w-full select-none rounded-lg border border-component-border bg-secondary/10 p-2 outline-none text-primary text-sm! cursor-pointer" />
-                    </div>
-                  )}
-
-                  {(credentialFields[selectedCredentialType] || []).map((field) => (
-                    <div key={field.key}>
-                      <label className="mb-1 block text-sm text-secondary">
-                        {field.label}
-                        <span className="text-theme-red ml-1">*</span>
-                      </label>
-
-                      <input
-                        required={!editingCredential}
-                        type={field.type}
-                        value={credentialData[field.key] || ""}
-                        onChange={(event) => {
-                          setCredentialData((previous) => ({
-                            ...previous,
-                            [field.key]: event.target.value,
-                          }));
-
-                          setMissingFields((previous) => ({
-                            ...previous,
-                            [field.key]: false,
-                          }));
-                        }}
-                        className={`w-full rounded-lg border ${missingFields[field.key] ? "border-theme-red" : "border-component-border"} bg-transparent p-2 outline-none text-primary text-sm!`}
-                        placeholder={editingCredential ? `Leave blank to keep current ${field.label}` : field.placeholder}
-                      />
-
-                      {missingFields[field.key] && <p className="text-theme-red text-[10px] pl-1 mt-2">{field.label} cannot be empty</p>}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="mt-6 flex justify-end gap-2">
-                {credentialModal === "configure" && (
-                  <button
-                    onClick={() => {
-                      if (editingCredential) {
-                        closeCredentialModal();
-                      } else {
-                        setCredentialModal("select");
-                        setMissingName(false);
-                        setMissingFields({});
-                        setCredentialData({});
-                      }
-                    }}
-                    className="text-sm! bg-red-bg p-2 text-theme-red font-bold rounded-md cursor-pointer flex items-center gap-2"
-                  >
-                    Back
-                  </button>
-                )}
-
-                <button onClick={credentialModal === "select" ? handleContinue : editingCredential ? handleUpdateCredential : handleCreateCredential} disabled={credentialModal === "select" ? credentialLoading || !selectedCredentialType : editingCredential ? updateLoading : credentialLoading} className="text-sm! bg-green-bg p-2 text-theme-green font-bold rounded-md cursor-pointer inline-flex items-center gap-2 disabled:cursor-not-allowed">
-                  <span>{credentialModal === "select" ? "Continue" : "Save"}</span>
-                  {(credentialModal === "select" ? credentialLoading : editingCredential ? updateLoading : credentialLoading) && <span className="material-symbols-outlined animate-spin text-[14px]! text-secondary">progress_activity</span>}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

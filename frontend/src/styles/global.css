@@ -23,12 +23,12 @@ div > :has(.dashboard-error) {
 
 /* ------------------------------------------- */
 /* AG GRID CSS */
-/* AG ROW */
+/* AG Row */
 .ag-row:hover .view-btn {
   display: block;
 }
 
-/* AG CELL */
+/* AG Cell */
 .ag-cell-focus {
   border: 1px solid var(--theme-violet-bg) !important;
   border-right: 1px solid var(--theme-violet-bg) !important;
@@ -143,6 +143,37 @@ div > :has(.dashboard-error) {
   border: 1px solid var(--theme-component-border);
   padding-inline: 30px;
   box-shadow: none;
+}
+
+/* AG Add Row Pinned */
+.ag-row.add-row-pinned {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  cursor: default !important;
+}
+
+.ag-row.add-row-pinned .ag-cell {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  cursor: default !important;
+  user-select: none !important;
+}
+
+.ag-row.add-row-pinned .ag-cell-focus,
+.ag-row.add-row-pinned .ag-cell-range-selected,
+.ag-row.add-row-pinned .ag-cell-inline-editing {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.ag-row.add-row-pinned:hover,
+.ag-row.add-row-pinned .ag-cell:hover {
+  background: transparent !important;
 }
 
 /* ------------------------------------------- */

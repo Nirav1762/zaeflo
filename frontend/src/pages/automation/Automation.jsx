@@ -1,20 +1,31 @@
 import React, { useState } from "react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { fetchWorkflows, fetchCreateWorkflow, fetchIntegrations } from "../../api/automation";
+import { useSearchParams } from "react-router-dom";
+
+import { fetchWorkflows, fetchCreateWorkflow, fetchIntegrations, fetchDataTables } from "../../api/automation";
+
 import Workflows from "../../components/Workflows";
 import Integrations from "../../components/Integrations";
+import DataTables from "../../components/DataTables";
 
 function Automation() {
   const { data: workflows = [] } = useQuery({ queryKey: ["workflows"], queryFn: fetchWorkflows });
-  const { data: integrations = [], isLoading: integrationsLoading, isError: integrationsError } = useQuery({ queryKey: ["integrations"], queryFn: fetchIntegrations });
+  const { data: integrations = [] } = useQuery({ queryKey: ["integrations"], queryFn: fetchIntegrations });
+  const { data: dataTables = [] } = useQuery({ queryKey: ["data-tables"], queryFn: fetchDataTables });
 
-  const [activePath, setActivePath] = useState("workflow");
   const [isLoading, setIsLoading] = useState(false);
   const [openCredentialModal, setOpenCredentialModal] = useState(false);
+  const [openTableModal, setOpenTableModal] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const queryClient = useQueryClient();
   const activeWorkflows = workflows.filter((workflow) => workflow.active === true).length;
   const activeIntegrations = integrations.filter((integration) => integration.connected === true).length;
+
+  const activePath = searchParams.get("tab") || "workflow";
+  const setActivePath = (path) => {
+    setSearchParams({ tab: path });
+  };
 
   async function createWorkflow() {
     try {
@@ -43,7 +54,7 @@ function Automation() {
         <div className="flex max-md:flex-wrap-reverse items-end justify-between">
           <div className="flex pl-1 gap-x-1 max-md:w-full max-md:px-0 max-md:mt-3">
             <p className="text-secondary text-[11px]">
-              {activeWorkflows} active {activeWorkflows > 1 ? "workflows" : "workflow"} out of {workflows.length} {workflows.length > 1 ? "workflows" : "workflow"}
+              {activeWorkflows} out of {workflows.length} {workflows.length > 1 ? "workflows" : "workflow"} active
             </p>
           </div>
 
@@ -57,7 +68,7 @@ function Automation() {
         <div className="flex max-md:flex-wrap-reverse items-end justify-between">
           <div className="flex pl-1 gap-x-1 max-md:w-full max-md:px-0 max-md:mt-3">
             <p className="text-secondary text-[11px]">
-              {activeIntegrations} connected {integrations > 1 ? "integrations" : "integrations"} out of {integrations.length} {integrations.length > 1 ? "integrations" : "integration"}
+              {activeIntegrations} out of {integrations.length} {integrations.length > 1 ? "integrations" : "integration"} connected
             </p>
           </div>
 
@@ -71,11 +82,11 @@ function Automation() {
         <div className="flex max-md:flex-wrap-reverse items-end justify-between">
           <div className="flex pl-1 gap-x-1 max-md:w-full max-md:px-0 max-md:mt-3">
             <p className="text-secondary text-[11px]">
-              {activeWorkflows} active {activeWorkflows > 1 ? "integrations" : "integration"} out of {workflows.length} {workflows.length > 1 ? "integrations" : "integration"}
+              Total {dataTables.length} {dataTables.length > 1 ? "tables" : "table"}
             </p>
           </div>
 
-          <button className="py-2 px-3 bg-violet-bg text-white rounded-lg font-medium flex items-center gap-x-1">
+          <button onClick={() => setOpenTableModal(true)} className="py-2 px-3 bg-violet-bg text-white rounded-lg font-medium flex items-center gap-x-1">
             <span className="material-symbols-outlined text-[14px]!">edit</span>
             <span className="text-[12px] leading-none">Create Table</span>
           </button>
@@ -106,7 +117,7 @@ function Automation() {
 
       {activePath === "workflow" && <Workflows />}
       {activePath === "integration" && <Integrations openModal={openCredentialModal} setOpenModal={setOpenCredentialModal} />}
-      {activePath === "data-table" && <div>Data Tables</div>}
+      {activePath === "data-table" && <DataTables openModal={openTableModal} setOpenModal={setOpenTableModal} />}
     </div>
   );
 }
