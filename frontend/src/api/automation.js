@@ -396,3 +396,23 @@ export async function fetchDeleteTableRows(tableId, rowIds) {
 
   return handleDataTableResponse(response, "Failed to delete table rows");
 }
+
+export async function fetchRenameTableColumn(tableId, columnId, name) {
+  const response = await fetch(`${API_URL}/automation/data-tables/${encodeURIComponent(tableId)}/columns/${encodeURIComponent(columnId)}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ name }),
+  });
+
+  return handleDataTableResponse(response, "Failed to rename table column");
+}
+
+export async function fetchDeleteTableColumn(tableId, columnId) {
+  const response = await fetch(`${API_URL}/automation/data-tables/${encodeURIComponent(tableId)}/columns/${encodeURIComponent(columnId)}`, {
+    method: "DELETE",
+  });
+
+  return handleDataTableResponse(response, "Failed to delete table column");
+}

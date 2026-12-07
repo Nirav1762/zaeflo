@@ -755,6 +755,9 @@ class UpdateRowRequest(BaseModel):
 class DeleteTableRowsRequest(BaseModel):
     row_ids: list[int] = Field(min_length=1)
 
+class RenameColumnRequest(BaseModel):
+    name: str
+
 @router.get("/data-tables")
 async def getDataTables():
 
@@ -1163,3 +1166,69 @@ async def delete_data_table_rows(
         return result
     except Exception as error:
         raise HTTPException(status_code=500, detail=str(error))
+    
+@router.patch("/data-tables/{table_id}/columns/{column_id}")
+async def rename_data_table_column(
+    table_id: str,
+    column_id: str,
+    payload: RenameColumnRequest
+):
+    if not api_key:
+        raise HTTPException(500, "N8N_KEY missing")
+
+    if not n8n_url:
+        raise HTTPException(500, "N8N_URL missing")
+
+    async with httpx.AsyncClient(timeout=30) as client:
+        response = await client.patch(
+            f"{n8n_url}/api/v1/data-tables/{table_id}/columns/{column_id}",
+            headers={
+                "X-N8N-API-KEY": api_key,
+                "Content-Type": "application/json"
+            },
+            json={"name": payload.name}
+        )
+
+        if response.status_code != 200:
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "n8n_status": response.status_code,
+                    "message": response.text
+                }
+            )
+
+        return response.json()
+    
+@router.delete("/data-tables/{table_id}/columns/{column_id}")
+async def delete_data_table_column(
+    table_id: str,
+    column_id: str
+):
+    if not api_key:
+        raise HTTPException(500, "N8N_KEY missing")
+
+    if not n8n_url:
+        raise HTTPException(500, "N8N_URL missing")
+
+    async with httpx.AsyncClient(timeout=30) as client:
+        response = await client.delete(
+            f"{n8n_url}/api/v1/data-tables/{table_id}/columns/{column_id}",
+            headers={
+                "X-N8N-API-KEY": api_key
+            }
+        )
+
+        if response.status_code not in (200, 204):
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "n8n_status": response.status_code,
+                    "message": response.text
+                }
+            )
+
+        return {
+            "success": True,
+            "message": "Data Table column deleted successfully"
+        }

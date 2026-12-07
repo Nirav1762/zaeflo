@@ -1,15 +1,18 @@
-import React, { useMemo, useState, useCallback, useRef } from "react";
+import React, { useMemo, useState, useCallback, useRef, useEffect } from "react";
 
 import { useParams } from "react-router-dom";
 import { AgGridReact } from "ag-grid-react";
 import { AllCommunityModule, ModuleRegistry, themeQuartz } from "ag-grid-community";
-
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { fetchDataTables, fetchDataTableRows, fetchAddTableColumn, fetchAddTableRow, fetchUpdateTableRow, fetchDeleteTableRows } from "@/api/automation";
+
+import { fetchDataTables, fetchDataTableRows, fetchAddTableColumn, fetchAddTableRow, fetchUpdateTableRow, fetchDeleteTableRows, fetchRenameTableColumn, fetchDeleteTableColumn } from "@/api/automation";
 
 import { toast } from "react-toastify";
 import CustomToast from "@/components/CustomToast";
+
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/shadcn/dropdown-menu";
+
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/shadcn/select";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -57,6 +60,165 @@ const getDefaultValue = (type) => {
   }
 };
 
+const ColumnHeader = ({ displayName, column, sourceColumn, onRename, onDelete, isLoading, progressSort, showColumnMenu, showFilter }) => {
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [name, setName] = useState(displayName);
+  const [isFilterActive, setIsFilterActive] = useState(() => column?.isFilterActive?.() ?? false);
+
+  const inputRef = useRef(null);
+  const menuButtonRef = useRef(null);
+  const filterButtonRef = useRef(null);
+  const cancelRenameRef = useRef(false);
+
+  useEffect(() => {
+    if (!column) return;
+
+    const updateFilterState = () => {
+      setIsFilterActive(column.isFilterActive());
+    };
+
+    updateFilterState();
+    column.addEventListener("filterChanged", updateFilterState);
+
+    return () => {
+      column.removeEventListener("filterChanged", updateFilterState);
+    };
+  }, [column]);
+
+  useEffect(() => {
+    if (!isRenaming) {
+      setName(displayName);
+    }
+  }, [displayName, isRenaming]);
+
+  useEffect(() => {
+    if (isRenaming) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [isRenaming]);
+
+  const saveRename = () => {
+    if (cancelRenameRef.current) {
+      cancelRenameRef.current = false;
+      return;
+    }
+
+    if (isLoading) return;
+
+    const trimmedName = name.trim();
+
+    if (!trimmedName) {
+      setName(displayName);
+      setIsRenaming(false);
+      return;
+    }
+
+    if (trimmedName === displayName) {
+      setIsRenaming(false);
+      return;
+    }
+
+    onRename(sourceColumn, trimmedName);
+    setIsRenaming(false);
+  };
+
+  const sort = column?.getSort?.();
+
+  return (
+    <div className="flex w-full h-full items-center justify-between gap-2 min-w-0">
+      {isRenaming ? (
+        <input
+          ref={inputRef}
+          type="text"
+          value={name}
+          disabled={isLoading}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={saveRename}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+
+            if (e.key === "Escape") {
+              e.preventDefault();
+
+              cancelRenameRef.current = true;
+              setName(displayName);
+              setIsRenaming(false);
+            }
+          }}
+          onClick={(e) => e.stopPropagation()}
+          className="w-full min-w-0 bg-transparent text-primary text-xs font-bold outline-none border-b border-dotted border-primary"
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            progressSort?.(e.shiftKey);
+          }}
+          onDoubleClick={(e) => e.stopPropagation()}
+          title={`Sort by ${displayName}`}
+          className="flex items-center gap-1 min-w-0 flex-1 text-left text-secondary font-bold text-[11px] tracking-wide hover:text-primary"
+        >
+          <span className="truncate">{displayName}</span>
+
+          {sort && <span className="material-symbols-outlined text-[14px]! shrink-0">{sort === "asc" ? "arrow_upward" : "arrow_downward"}</span>}
+        </button>
+      )}
+
+      {!isRenaming && (
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            ref={filterButtonRef}
+            type="button"
+            title="Filter"
+            onClick={(e) => {
+              e.stopPropagation();
+              showFilter?.(e.currentTarget);
+            }}
+            className={`relative flex items-center justify-center rounded-md p-1 transition-colors ${isFilterActive ? "bg-violet-bg/20 text-theme-purple hover:bg-violet-bg/30" : "text-secondary hover:bg-input-bg hover:text-primary"}`}
+          >
+            <span className="material-symbols-outlined text-[16px]!">filter_list</span>
+
+            {isFilterActive && <span className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-theme-purple" />}
+          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <button ref={menuButtonRef} type="button" disabled={isLoading} onClick={(e) => e.stopPropagation()} className="flex items-center justify-center rounded-md p-1 text-secondary hover:bg-input-bg hover:text-primary disabled:opacity-50">
+                  <span className="material-symbols-outlined text-[17px]!">more_vert</span>
+                </button>
+              }
+            />
+
+            <DropdownMenuContent align="end" className="min-w-32">
+              <DropdownMenuItem
+                disabled={isLoading}
+                onClick={() => {
+                  setName(displayName);
+                  setIsRenaming(true);
+                }}
+                className="flex items-center gap-2 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[16px]!">edit</span>
+                Rename
+              </DropdownMenuItem>
+
+              <DropdownMenuItem disabled={isLoading} onClick={() => onDelete(sourceColumn)} className="flex items-center gap-2 cursor-pointer text-theme-red!">
+                <span className="material-symbols-outlined text-[16px]!">delete</span>
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const BooleanCell = (params) => {
   const value = params.value === true || params.value === "true";
 
@@ -95,8 +257,20 @@ const Table = () => {
 
   const [hasSelectedRow, setHasSelectedRow] = useState(false);
   const [selectedRowsNumber, setSelectedRowsNumber] = useState(0);
+
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+  const [showColumnsConfig, setShowColumnsConfig] = useState(false);
+
+  const [selectedColumnType, setSelectedColumnType] = useState(null);
+  const [selectedColumnName, setSelectedColumnName] = useState("");
+
+  const [missingName, setMissingName] = useState(false);
+  const [missingType, setMissingType] = useState(false);
+
   const [isDeletingRows, setIsDeletingRows] = useState(false);
+
+  const [deleteColumnModal, setDeleteColumnModal] = useState(null);
+  const [isRenamingColumn, setIsRenamingColumn] = useState(false);
 
   const gridRef = useRef(null);
   const queryClient = useQueryClient();
@@ -154,15 +328,20 @@ const Table = () => {
   const handleAddColumn = useCallback(async () => {
     if (!tableIdValue || isLoading) return;
 
-    const name = "Test";
-    if (!name?.trim()) return;
+    const name = selectedColumnName?.trim();
+    const type = selectedColumnType;
 
-    const type = "boolean";
-    if (type === null) return;
+    if (!name || !type) {
+      setMissingName(!name);
+      setMissingType(!type);
+      return;
+    }
 
     const normalizedType = normalizeType(type);
 
-    if (columns.some((column) => column.name.toLowerCase() === name.trim().toLowerCase())) {
+    const isDuplicate = columns.some((column) => column.name.trim().toLowerCase() === name.toLowerCase());
+
+    if (isDuplicate) {
       toast(<CustomToast type="failed" title="Add Column Failed" message="A column with this name already exists." />);
       return;
     }
@@ -171,7 +350,7 @@ const Table = () => {
       setIsLoading(true);
 
       await fetchAddTableColumn(tableIdValue, {
-        name: name.trim(),
+        name,
         type: normalizedType,
       });
 
@@ -179,7 +358,7 @@ const Table = () => {
         await Promise.all(
           rows.map((row) =>
             fetchUpdateTableRow(tableIdValue, row.id, {
-              [name.trim()]: false,
+              [name]: false,
             })
           )
         );
@@ -187,14 +366,21 @@ const Table = () => {
 
       await refreshTable();
 
-      toast(<CustomToast type="success" title="Column Added" message="Your new column was added successfully." />);
+      toast(<CustomToast type="success" title="Column Added" message="Column was added successfully." />);
+
+      setShowColumnsConfig(false);
+      setSelectedColumnName("");
+      setSelectedColumnType(null);
+      setMissingName(false);
+      setMissingType(false);
     } catch (error) {
-      console.error("Add column failed:", error);
-      toast(<CustomToast type="failed" title="Add Column Failed" message={error.message || "Could not add the column. Please try again."} />);
+      console.error("Add column error:", error);
+
+      toast(<CustomToast type="failed" title="Add Column Failed" message="Column could not be added. Please try again." />);
     } finally {
       setIsLoading(false);
     }
-  }, [tableIdValue, columns, rows, isLoading, refreshTable]);
+  }, [tableIdValue, isLoading, selectedColumnName, selectedColumnType, columns, rows, refreshTable]);
 
   const handleAddRow = useCallback(async () => {
     if (!tableIdValue || isLoading) return;
@@ -207,8 +393,10 @@ const Table = () => {
 
     try {
       setIsLoading(true);
+
       await fetchAddTableRow(tableIdValue, newRow);
       await refreshTable();
+
       toast(<CustomToast type="success" title="Row Added" message="A new row was added successfully." />);
     } catch (error) {
       toast(<CustomToast type="failed" title="Add Row Failed" message="Could not add the row. Please try again." />);
@@ -216,6 +404,60 @@ const Table = () => {
       setIsLoading(false);
     }
   }, [tableIdValue, columns, isLoading, refreshTable]);
+
+  const handleRenameColumn = useCallback(
+    async (column, name) => {
+      if (!tableIdValue || isRenamingColumn) return;
+
+      if (!name.trim()) return;
+
+      const duplicate = columns.some((item) => item.id !== column.id && item.name.trim().toLowerCase() === name.trim().toLowerCase());
+
+      if (duplicate) {
+        toast(<CustomToast type="failed" title="Rename Failed" message="A column with this name already exists." />);
+        return;
+      }
+
+      try {
+        setIsRenamingColumn(true);
+
+        await fetchRenameTableColumn(tableIdValue, column.id, name.trim());
+
+        await refreshTable();
+
+        toast(<CustomToast type="success" title="Column Renamed" message="Column renamed successfully." />);
+      } catch (error) {
+        console.error("Rename column error:", error);
+
+        toast(<CustomToast type="failed" title="Rename Failed" message="Column could not be renamed. Please try again." />);
+      } finally {
+        setIsRenamingColumn(false);
+      }
+    },
+    [tableIdValue, columns, isRenamingColumn, refreshTable]
+  );
+
+  const handleDeleteColumn = useCallback(async () => {
+    if (!tableIdValue || !deleteColumnModal || isLoading) return;
+
+    try {
+      setIsLoading(true);
+
+      await fetchDeleteTableColumn(tableIdValue, deleteColumnModal.id);
+
+      setDeleteColumnModal(null);
+
+      await refreshTable();
+
+      toast(<CustomToast type="success" title="Column Deleted" message="Column deleted successfully." />);
+    } catch (error) {
+      console.error("Delete column error:", error);
+
+      toast(<CustomToast type="failed" title="Delete Failed" message="Column could not be deleted. Please try again." />);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [tableIdValue, deleteColumnModal, isLoading, refreshTable]);
 
   const handleEdits = useCallback(
     async (params) => {
@@ -255,10 +497,13 @@ const Table = () => {
         await fetchUpdateTableRow(tableIdValue, rowId, {
           [field]: value,
         });
+
         await refreshTable();
       } catch (error) {
         console.error("Update cell failed:", error);
+
         params.node.setDataValue(field, params.oldValue);
+
         toast(<CustomToast type="failed" title="Update Failed" message="Cell could not be updated. Please try again." />);
       }
     },
@@ -267,13 +512,14 @@ const Table = () => {
 
   const defaultColOptions = useMemo(
     () => ({
-      flex: 1,
+      width: 150,
+      minWidth: 100,
       filter: true,
       editable: true,
       sortable: true,
       resizable: true,
-      minWidth: 150,
       suppressMovable: false,
+      suppressHeaderMenuButton: false,
     }),
     []
   );
@@ -285,9 +531,20 @@ const Table = () => {
       const definition = {
         field: column.name,
         headerName: column.name,
+        width: 270,
+        minWidth: 100,
         cellClass: "cursor-text",
         unSortIcon: true,
         enableCellChangeFlash: true,
+
+        headerComponent: ColumnHeader,
+
+        headerComponentParams: {
+          sourceColumn: column,
+          onRename: handleRenameColumn,
+          onDelete: setDeleteColumnModal,
+          isLoading: isLoading || isRenamingColumn,
+        },
       };
 
       if (type === "boolean") {
@@ -341,7 +598,16 @@ const Table = () => {
       suppressMovable: true,
 
       headerComponent: () => (
-        <button type="button" title="Add column" onClick={handleAddColumn} disabled={isLoading} className="flex h-full w-full items-center justify-center text-secondary hover:text-primary disabled:opacity-50">
+        <button
+          type="button"
+          title="Add column"
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowColumnsConfig(true);
+          }}
+          disabled={isLoading}
+          className="flex h-full w-full items-center justify-center text-secondary hover:text-primary disabled:opacity-50"
+        >
           <span className="material-symbols-outlined text-[20px]!">add</span>
         </button>
       ),
@@ -350,7 +616,7 @@ const Table = () => {
     });
 
     return dynamicColumns;
-  }, [columns, handleAddColumn, isLoading]);
+  }, [columns, handleRenameColumn, isLoading, isRenamingColumn]);
 
   const gridColumns = useMemo(() => {
     return columnData.map((column) => {
@@ -384,6 +650,7 @@ const Table = () => {
       resizable: false,
       sortable: false,
       suppressHeaderMenuButton: true,
+
       cellRenderer: (params) => {
         if (params.node.rowPinned === "bottom") {
           return (
@@ -421,6 +688,7 @@ const Table = () => {
 
   const handleBulkDelete = async () => {
     const selectedRows = gridRef.current?.api.getSelectedRows();
+
     setShowDeleteConfirmation(false);
 
     if (!selectedRows?.length || isDeletingRows) return;
@@ -431,9 +699,13 @@ const Table = () => {
 
     try {
       setIsLoading(true);
+
       await fetchDeleteTableRows(tableIdValue, rowIds);
+
       gridRef.current?.api.deselectAll();
+
       await refreshTable();
+
       toast(<CustomToast type="success" title="Rows Deleted" message="rows deleted successfully." />);
     } catch (error) {
       toast(<CustomToast type="failed" title="Delete Failed" message="Could not delete selected rows." />);
@@ -441,6 +713,24 @@ const Table = () => {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    const handleWindowClick = () => {
+      if (showColumnsConfig) {
+        setShowColumnsConfig(false);
+        setSelectedColumnName("");
+        setSelectedColumnType(null);
+        setMissingName(false);
+        setMissingType(false);
+      }
+    };
+
+    window.addEventListener("click", handleWindowClick);
+
+    return () => {
+      window.removeEventListener("click", handleWindowClick);
+    };
+  }, [showColumnsConfig]);
 
   if (tablesLoading || rowsLoading) {
     return (
@@ -474,6 +764,7 @@ const Table = () => {
             <div onClick={(e) => e.stopPropagation()} className="bg-component-bg max-w-100 border border-component-border rounded-xl overflow-hidden shadow-theme-shadow">
               <div className="py-4 px-3 border-b border-component-border">
                 <h3 className="font-bold text-primary text-[16px] mb-1">Are you absolutely sure?</h3>
+
                 <p className="text-secondary text-[13px]">This action cannot be undone. The selected rows will be permanently deleted.</p>
               </div>
 
@@ -482,7 +773,7 @@ const Table = () => {
                   Cancel
                 </button>
 
-                <button onClick={handleBulkDelete} disabled={isDeletingRows} className="text-sm! bg-green-bg p-2 text-theme-green font-bold rounded-md cursor-pointer disabled:opacity-50">
+                <button onClick={handleBulkDelete} disabled={isDeletingRows} className="text-sm! bg-green-bg p-2 text-theme-green font-bold rounded-md cursor-pointer">
                   Proceed
                 </button>
               </div>
@@ -490,9 +781,115 @@ const Table = () => {
           </div>
         </div>
       )}
+
+      {deleteColumnModal && (
+        <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
+          <div className="w-full h-full flex justify-center items-center">
+            <div onClick={(e) => e.stopPropagation()} className="bg-component-bg max-w-100 border border-component-border rounded-xl overflow-hidden shadow-theme-shadow">
+              <div className="py-4 px-3 border-b border-component-border">
+                <h3 className="font-bold text-primary text-[16px] mb-1">Delete column?</h3>
+
+                <p className="text-secondary text-[13px]">
+                  Are you sure you want to permanently delete the <span className="font-bold text-primary">{deleteColumnModal.name}</span> column? All data stored in this column will also be deleted.
+                </p>
+              </div>
+
+              <div className="py-4 px-3 flex gap-x-2 justify-end">
+                <button onClick={() => setDeleteColumnModal(null)} disabled={isLoading} className="text-sm! bg-red-bg p-2 text-theme-red font-bold rounded-md cursor-pointer">
+                  Cancel
+                </button>
+
+                <button onClick={handleDeleteColumn} disabled={isLoading} className="text-sm! bg-green-bg p-2 text-theme-green font-bold rounded-md cursor-pointer disabled:opacity-50">
+                  Proceed
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showColumnsConfig && (
+        <div className="fixed h-screen w-screen top-0 left-0 backdrop-blur-xs z-999 px-5">
+          <div className="w-full h-full flex justify-center items-center">
+            <div onClick={(e) => e.stopPropagation()} className="py-4 px-3 bg-component-bg w-full max-w-100 border border-component-border rounded-xl overflow-hidden shadow-theme-shadow relative">
+              <div className="flex flex-col gap-4">
+                <div>
+                  <label className="mb-1 block text-sm text-secondary">
+                    Column Name
+                    <span className="text-theme-red ml-1">*</span>
+                  </label>
+
+                  <input
+                    required={true}
+                    type="text"
+                    value={selectedColumnName}
+                    onChange={(event) => {
+                      setSelectedColumnName(event.target.value);
+                      setMissingName(false);
+                    }}
+                    className={`w-full rounded-lg border ${missingName ? "border-theme-red" : "border-component-border"} bg-transparent p-2 outline-none text-primary text-sm!`}
+                    placeholder="Enter column name"
+                  />
+
+                  {missingName && <p className="text-theme-red text-[10px] pl-1 mt-2">Column name cannot be empty</p>}
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-sm text-secondary">
+                    Column Type
+                    <span className="text-theme-red ml-1">*</span>
+                  </label>
+
+                  <Select
+                    value={selectedColumnType}
+                    onValueChange={(value) => {
+                      setSelectedColumnType(value);
+                      setMissingType(false);
+                    }}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select column type" className="text-sm! text-primary" />
+                    </SelectTrigger>
+
+                    <SelectContent side="bottom" sideOffset={4} align="start" alignItemWithTrigger={false} className="z-9999 top-0 left-0">
+                      <SelectItem value="string">string</SelectItem>
+                      <SelectItem value="number">number</SelectItem>
+                      <SelectItem value="boolean">boolean</SelectItem>
+                      <SelectItem value="dateTime">dateTime</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  {missingType && <p className="text-theme-red text-[10px] pl-1 mt-2">Column type cannot be empty</p>}
+                </div>
+
+                <div className="flex items-center gap-x-2 justify-end">
+                  <button
+                    onClick={() => {
+                      setShowColumnsConfig(false);
+                      setSelectedColumnName("");
+                      setSelectedColumnType(null);
+                      setMissingName(false);
+                      setMissingType(false);
+                    }}
+                    className="text-sm! bg-red-bg p-2 text-theme-red font-bold rounded-md cursor-pointer flex items-center gap-2"
+                  >
+                    Back
+                  </button>
+
+                  <button onClick={handleAddColumn} disabled={isLoading} className="text-sm! bg-green-bg p-2 text-theme-green font-bold rounded-md cursor-pointer inline-flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50">
+                    <span>Save</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {isLoading && (
         <div className="fixed inset-0 z-999999">
           <div className="absolute inset-0 backdrop-blur-xs"></div>
+
           <div className="fixed w-fit top-1/2 left-1/2 -translate-1/2">
             <span className="material-symbols-outlined animate-spin text-[40px]! text-theme-purple font-bold!">progress_activity</span>
           </div>
@@ -515,11 +912,21 @@ const Table = () => {
         <div className="flex items-center gap-x-2">
           <button type="button" onClick={handleAddRow} disabled={isLoading} className="py-1.75 px-3 bg-violet-bg text-white rounded-lg font-medium flex items-center gap-x-1">
             <span className="material-symbols-outlined text-[14px]!">add</span>
+
             <span className="text-[12px] leading-none">Add row</span>
           </button>
 
-          <button type="button" onClick={handleAddColumn} disabled={isLoading} className="py-1.75 px-3 bg-violet-bg text-white rounded-lg font-medium flex items-center gap-x-1">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowColumnsConfig(true);
+            }}
+            disabled={isLoading}
+            className="py-1.75 px-3 bg-violet-bg text-white rounded-lg font-medium flex items-center gap-x-1"
+          >
             <span className="material-symbols-outlined text-[14px]!">add</span>
+
             <span className="text-[12px] leading-none">Add column</span>
           </button>
 
@@ -529,6 +936,7 @@ const Table = () => {
                 render={
                   <button className="py-1.5 px-3 bg-component-bg border border-component-border text-primary rounded-lg font-medium flex items-center gap-x-1">
                     <span className="text-[12px] leading-none">Row Actions</span>
+
                     <span className="material-symbols-outlined text-[14px]!">keyboard_arrow_down</span>
                   </button>
                 }
@@ -542,6 +950,7 @@ const Table = () => {
 
                 <DropdownMenuItem onClick={() => setShowDeleteConfirmation(true)} className="flex items-center gap-x-2 font-medium text-[14px]! hover:cursor-pointer">
                   <span className="material-symbols-outlined text-[16px]! text-theme-red!">delete</span>
+
                   <span className="text-theme-red!">Delete selected</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -573,7 +982,6 @@ const Table = () => {
           getRowId={(params) => String(params.data.id)}
           getRowClass={(params) => (params.node.rowPinned === "bottom" ? "add-row-pinned" : "")}
           pinnedBottomRowData={columns.length > 0 ? [{ id: "__add_row__" }] : []}
-          isRowSelectable={(node) => !node.rowPinned}
           suppressRowClickSelection={true}
           suppressCellFocus={false}
           undoRedoCellEditing={true}

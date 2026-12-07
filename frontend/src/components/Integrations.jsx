@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/shadcn/select";
 import { getCredentialIcon } from "../data/appIcons";
 import { credentialFields, credentialRedirect } from "../data/credentialFields";
 import { fetchIntegrations, fetchCredentialTypes, fetchCredentialSchema, fetchCreateCredential, fetchUpdateCredential, fetchDeleteCredential, fetchOAuthUrl, fetchDisconnectCredential } from "../api/automation";
 
 import { toast } from "react-toastify";
 import CustomToast from "./CustomToast";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/shadcn/select";
 
 const Integrations = ({ openModal, setOpenModal }) => {
   const { data: integrations = [], isLoading: integrationsLoading, isError: integrationsError } = useQuery({ queryKey: ["integrations"], queryFn: fetchIntegrations });
